@@ -123,20 +123,34 @@ class EmailProcessor:
             except Exception as e:
                 print(f"❌ Error processing UID {msg.uid}: {e}")
     
-    def process_single_email(self, msg, force: bool = False, title: Optional[str] = None):
-        """Process a single email message"""
+    def process_single_email(self, msg, force: bool = False, title: Optional[str] = None,
+                             override_number: Optional[str] = None):
+        """Process a single email message.
+
+        override_number: when set for a bound_volume workflow, use this as the
+        release/volume number instead of extracting it from the subject.  If the
+        target folder already exists the new email is *appended* (merged) rather
+        than skipped.
+        """
         print(f"\n📥 Processing UID {msg.uid}: {msg.subject}")
 
         clean_subject = clean_text(msg.subject)
         collection_type = self.workflow.collection_type
 
+        # Track whether we're appending to an existing volume via explicit override
+        appending_to_existing = False
+
         # Resolve the release folder based on collection type
         if collection_type == "bound_volume":
-            release_number = self.workflow.extract_release_number(clean_subject)
-            if not str(release_number).isdigit():
-                # Auto-generate next sequential number
-                release_number = self._get_next_release_number()
-                print(f"📊 No number found in subject, auto-generating: {release_number}")
+            if override_number is not None:
+                release_number = str(override_number)
+                print(f"📌 Using explicit volume number: {release_number}")
+            else:
+                release_number = self.workflow.extract_release_number(clean_subject)
+                if not str(release_number).isdigit():
+                    # Auto-generate next sequential number
+                    release_number = self._get_next_release_number()
+                    print(f"📊 No number found in subject, auto-generating: {release_number}")
             folder_name = self.workflow.get_folder_name(release_number)
             release_label = f"{self.workflow.release_indicator} {release_number}"
 
@@ -164,9 +178,14 @@ class EmailProcessor:
         # Check if already exists
         if not force and issue_dir.exists():
             raw_json = issue_dir / "raw.json"
-            if raw_json.exists() and not self.workflow.merge_fragments:
-                print(f"⏭️  {release_label} already exists. Skipping.")
-                return
+            if raw_json.exists():
+                if override_number is not None:
+                    # Explicit volume given → append/merge instead of skip
+                    print(f"📎 {release_label} already exists — appending new email.")
+                    appending_to_existing = True
+                elif not self.workflow.merge_fragments:
+                    print(f"⏭️  {release_label} already exists. Skipping.")
+                    return
 
         # If force reprocessing, clean out and recreate audio directory
         print(len(msg.attachments))
@@ -198,7 +217,8 @@ class EmailProcessor:
             clean_subject=clean_subject,
             attachment_metadata=attachment_metadata,
             extracted_text=extracted_text,
-            title=title
+            title=title,
+            force_merge=appending_to_existing,
         )
         
         # Generate structured metadata using LLM if enabled
@@ -257,10 +277,15 @@ class EmailProcessor:
     
     def _save_metadata(self, issue_dir: Path, msg, clean_subject: str,
                       attachment_metadata: List[Dict], extracted_text: Dict,
-                      title: Optional[str] = None):
-        """Save or merge email metadata to raw.json"""
+                      title: Optional[str] = None, force_merge: bool = False):
+        """Save or merge email metadata to raw.json.
+
+        force_merge=True is set when the caller explicitly targeted an existing
+        volume (via --volume) and wants the new email appended rather than
+        overwriting or skipping.
+        """
         raw_json_path = issue_dir / "raw.json"
-        
+
         # Build new metadata
         new_data = {
             "uid": msg.uid,
@@ -277,9 +302,10 @@ class EmailProcessor:
         # Preserve the human-readable title for named_release collections
         if self.workflow.collection_type == "named_release" and title:
             new_data["release_title"] = title
-        
+
         # Merge or create
-        if self.workflow.merge_fragments and raw_json_path.exists():
+        should_merge = (self.workflow.merge_fragments or force_merge) and raw_json_path.exists()
+        if should_merge:
             print("🔗 Merging with existing raw.json...")
             final_data = self._merge_metadata(raw_json_path, new_data)
         else:
@@ -289,7 +315,7 @@ class EmailProcessor:
             new_data["message_id"] = [new_data["message_id"]]
             new_data["subject"] = [new_data["subject"]]
             final_data = new_data
-        
+
         with open(raw_json_path, "w") as f:
             json.dump(final_data, f, indent=4)
     

@@ -93,11 +93,11 @@ def cmd_process_single(args):
     try:
         workflow = get_workflow(args.workflow)
         processor = EmailProcessor(workflow)
-        
+
         # Fetch specific email
         from imap_utils import fetch_emails
         imap_args = workflow.to_imap_args()
-        
+
         if args.uid:
             imap_args["uid"] = args.uid
         elif args.message_id:
@@ -105,17 +105,22 @@ def cmd_process_single(args):
         else:
             print("❌ Must specify either --uid or --message-id")
             sys.exit(1)
-        
+
         found = False
         for msg in fetch_emails(imap_args):
-            processor.process_single_email(msg, force=args.force, title=args.title)
+            processor.process_single_email(
+                msg,
+                force=args.force,
+                title=args.title,
+                override_number=args.volume,
+            )
             found = True
             break
-        
+
         if not found:
             print("❌ Email not found")
             sys.exit(1)
-            
+
     except ValueError as e:
         print(f"❌ {e}")
         sys.exit(1)
@@ -283,6 +288,7 @@ def main():
                                help="Ingestion source (default: imap)")
     single_parser.add_argument("--path", help="Source path (required for non-IMAP sources)")
     single_parser.add_argument("--title", help="Release title (required for nice_threads)")
+    single_parser.add_argument("--volume", help="Explicitly set the volume/issue number (appends if folder already exists)")
     single_parser.set_defaults(func=cmd_process_single)
     
     # Check status
