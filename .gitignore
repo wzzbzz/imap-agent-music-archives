@@ -52,3 +52,9 @@ share/
 
 # Hand-checked picture pairings for fix_images.py
 !image_overrides.json
+
+# Unrelated-project feedback/reference material that doesn't belong in this repo
+duckduckgoose_feedback/
+quadruplex_feedback/
+quadruplex_feedback.txt
+quadruplex_photos/
