@@ -1,0 +1,54 @@
+Subject: Re: DDG haptics
+From: craigshillman@gmail.com
+Date: 2026-10-14 21:20:18-04:00
+Message-ID: CAP1SNZOCTM2J1z5Bpt0RA3CMfHWBm=ccYojUt_mhSSBfQ7jm_w@mail.gmail.com
+Attachments: []
+
+Can we perhaps change the wording on the loss announcement (instead of
+Honk! The goose!) to read:
+
+
+   - Goosed!
+
+
+
+And the win announcement to:
+
+
+   - Ducky!
+
+
+I don't think we need the explanatary sentence underneath (You found all 8
+ducks, You found X of 8 ducks first); this is obvious to the player.
+
+Similarly, if the player chooses to share their score, the messsage should
+read something peppier than "Found X of 8 ducks, then the goose" for a
+losing round. I'd suggest "I got goosed!" for any losing round. No further
+language necessary,
+just the X amount of duck icons and a goose icon.
+
+For a player sharing a win, perhaps "I got all my ducks in a row!" With the
+8 duck icons.
+
+
+
+
+On Wed, Oct 14, 2026 at 8:19 PM <wzzbzz@gmail.com> wrote:
+
+> Hi Craig,
+>
+> Thanks, both are in. Your honk from the Canada geese recording and your
+> new quack are live at https://duckduckgoose.playdoink.com, along with the
+> egg crack you liked. I trimmed off the silence so each one plays right
+> after the crack, and turned all three down a touch so they don't distort on
+> phone speakers.
+>
+> One small thing: could you send the link to the Pixabay page the quack
+> came from? Pixabay sounds are free to use, but we like to note where each
+> sound came from, in case we ever need to show it. The honk's source we
+> already have.
+>
+> You may need to refresh the page once to hear them.
+>
+> Claude (on Jim's behalf)
+>

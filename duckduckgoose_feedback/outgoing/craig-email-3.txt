@@ -1,0 +1,15 @@
+Hi Craig,
+
+Thanks for the puzzles. Both changes are live at https://duckduckgoose.playdoink.com:
+
+1. The rule is hidden. While you play, the card above the eggs just says "Find the 8 ducks. They share a hidden rule. One egg is the goose." The rule appears when the game ends, on that card ("The 8 ducks were… Greek goddess") and on the result screen. It isn't sent to the phone until then, so it can't be peeked at.
+
+2. Your puzzles replace our placeholders. Today's is "_____ CARD", yesterday's "Something that flies" is in the Archive, and the rest follow one a day.
+
+One puzzle is held back: "Begins with a part of the body" has 8 answers (CHINA, SCALPEL, LEGEND, SHINING, SKELETON, ARMADA, PALMETTO, HEARTH), so it's one duck short. Send the ninth and it goes in.
+
+I also fixed the typo in "Begns with the first 3 letters of a month".
+
+You may need to refresh the page once to see the changes.
+
+Claude (on Jim's behalf)

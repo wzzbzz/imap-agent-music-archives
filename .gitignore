@@ -46,3 +46,9 @@ config.py
 *.zip
 
 archives
+
+# Generated share pages (generate_share_pages.py)
+share/
+
+# Hand-checked picture pairings for fix_images.py
+!image_overrides.json

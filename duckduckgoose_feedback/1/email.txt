@@ -1,0 +1,57 @@
+Subject: DUCK, DUCK, GOOSE impressions
+From: craigshillman@gmail.com
+Date: 2026-10-13 16:41:59-04:00
+Message-ID: CAP1SNZOKeU6Yx5mOoVpEtpPSyK3DCs_6udHprM2AG1Bb7hO4UQ@mail.gmail.com
+Attachments: []
+
+Right up front, a change I'd like: When player taps the goose and ends the
+game, I think the pop-up that announces the loss happens too soon. There
+should be a little more of a gap (not much, <1 sec, maybe half a sec)
+wherein the player has time to observe the "hatch" before it's obscured by
+the whammy announcement. (I didn't see a similat problem with the gap
+between successfully exposing all 8 ducks and the pop-up if the "You win"
+screen, but I'm running off memory and perhaps should re-scrutinize. I
+think it's good here, because the game uncovers the goose in the untapped
+egg, so there's a slight extra beat.
+
+----
+
+Duck, Duck, Goose feels very much like a word game like the ones I've seen
+creators share on reddit games: simple to grok and often derivative of
+other popular word games (heh). I like that DDG is a variation on NYT's
+popular "categories" puzzle, Connections.
+
+I do wonder if it should be timed, with a scoring system that gives higher
+scores for earlier solves, or a general (say, 30-second countdown, after
+which the goose will automatically hatch and end play.)
+
+I'm thinking this because that initial puzzle was, to me, very easy. I
+solved it in about six seconds.
+
+A timer might up the adrenaline.
+
+But, you know, I adhere to KISS (keep it simple, stupid) as much as
+possible.
+
+Maybe once there are enough puzzles, of varying difficulty levels, no
+timer/countdown will be required. (If the category were, say, "Greek gods"
+and there were a Roman-god goose in there, it would take me more time. If
+the goose were "Ceres" I might actually lose! Can never keep them straight.)
+
+Speaking of which, the How to Play description now reads that each egg
+contains a "word"... are we keeping DDG to single word answers? NYT
+Connections occasionally has 2-word (+) phrases, or even pictographs. Could
+a DDG puzzle be numerals ("Leap years" e.g.). The point being: Maybe the
+egg should be described as "an answer" or somesuch.
+
+I love that the eggs wiggle when tapped. I'm less enamored of the duckling
+icon/emoji (which reads more as a chicken chick to me than baby duck) and
+the goose icon/emoji; but "you run with what ya got."
+
+It's definitely a case where a haptic (?) of a cracking egg would be an
+enhancement. (There's a tabletop gambling game called Cavemen Keno that had
+a cracking egg/hatching sound; I'll try to find an example.) Even with no
+egg crack sound, the ducks could make a cute, upbeat "quack" sound, the
+goose a downbeat "honk".
+
+But it's a winner.

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Release Player</title>
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+
+<div id="selector-bar">
+  <label>
+    Series
+    <select id="series-select"></select>
+  </label>
+  <label>
+    Issue
+    <select id="issue-select"></select>
+  </label>
+  <label id="search-field">
+    Search
+    <input type="search" id="search-input" placeholder="Title or lyrics…" autocomplete="off">
+    <ul id="search-results" hidden></ul>
+  </label>
+</div>
+
+<div id="app">
+  <div id="loading">Loading…</div>
+</div>
+
+<template id="player-template">
+  <header id="release-header">
+    <img id="release-image" alt="">
+    <div id="release-heading">
+      <div id="release-collection"></div>
+      <h1 id="release-title"></h1>
+    </div>
+  </header>
+
+  <main id="layout">
+    <ol id="track-list"></ol>
+
+    <section id="now-playing">
+      <div id="now-playing-empty">Pick a track to start listening.</div>
+
+      <div id="now-playing-content" hidden>
+        <img id="track-image" alt="">
+        <div id="track-info">
+          <h2 id="track-title"></h2>
+          <div id="track-credits"></div>
+          <div id="track-date"></div>
+        </div>
+
+        <audio id="audio" controls preload="none"></audio>
+
+        <div id="transport">
+          <button id="prev-btn" title="Previous track">⏮</button>
+          <button id="next-btn" title="Next track">⏭</button>
+          <button id="share-btn" title="Copy shareable link">🔗 Share</button>
+          <span id="share-feedback" aria-live="polite"></span>
+        </div>
+
+        <div id="extras"></div>
+
+        <details id="lyrics-wrap">
+          <summary>Lyrics</summary>
+          <pre id="lyrics"></pre>
+        </details>
+      </div>
+    </section>
+  </main>
+</template>
+
+<script src="player.js"></script>
+</body>
+</html>

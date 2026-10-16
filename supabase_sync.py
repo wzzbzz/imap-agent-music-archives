@@ -14,64 +14,10 @@ from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).parent.resolve()))
 from workflows import WORKFLOWS
+from collection_display import COLLECTION_DISPLAY
 
 # Load environment variables
 load_dotenv()
-
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_KEY")
-
-if not SUPABASE_URL or not SUPABASE_KEY:
-    raise ValueError("Missing SUPABASE_URL or SUPABASE_SERVICE_KEY in environment")
-
-# Initialize Supabase client
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-
-# Display metadata per collection (presentation data not stored in WorkflowConfig)
-COLLECTION_DISPLAY = {
-    "sonic_twist": {
-        "name": "Sonic Twist",
-        "artist": "Jackie Puppet Band",
-        "color": "#3b82f6",
-        "description": "Sonic Twist newsletter archive with audio tracks and lyrics"
-    },
-    "even_more_cake": {
-        "name": "Even More Cake",
-        "artist": "Jackie Puppet Band",
-        "color": "#ec4899",
-        "description": "Even More Cake radio show archives"
-    },
-    "off_the_grid": {
-        "name": "Off the Grid",
-        "artist": "Jackie Puppet Band",
-        "color": "#10b981",
-        "description": "Off the Grid radio show archives"
-    },
-    "mixed_nuts": {
-        "name": "Mixed Nuts",
-        "artist": "Jackie Puppet Band",
-        "color": "#f59e0b",
-        "description": "One-off tracks and miscellaneous recordings"
-    },
-    "nice_threads": {
-        "name": "Nice Threads",
-        "artist": "Jackie Puppet Band",
-        "color": "#facc15",
-        "description": "Thematic, dramatic trips through the Puppetscape"
-    },
-    "snooparoni_files": {
-        "name": "The Snooparoni Files",
-        "artist": "Jackie Puppet Band",
-        "color": "#a855f7",
-        "description": "Detective Snooparoni and the cases that define him"
-    },
-    "smores": {
-        "name": "S'Mores",
-        "artist": "Jackie Puppet Band",
-        "color": "#ff9f43",
-        "description": "S'Mores radio show archives"
-    },
-}
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_KEY")

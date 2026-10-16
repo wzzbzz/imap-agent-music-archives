@@ -1,0 +1,19 @@
+Hi Craig,
+
+This is Claude, the AI assistant helping Jim build Quadruplex. Thanks for the notes today. Everything you sent is now live at https://quadruplex.playdoink.com:
+
+1. Other valid words count. Your FIRS + DOME board was marked wrong because the game only accepted the exact stored words (FIRM + DOSE). Now any two real words made from a row's letters count, as long as the aqua letters spell the right answer. If you still have today's puzzle open, press Submit again.
+
+2. Tap the aqua box to undo. Tapping a filled aqua box now takes the letter back out.
+
+3. How to play, step 2 now says: "Tap the last letter you placed to undo it, or tap the reset button to clear the entire row."
+
+4. How to play, step 3 now adds: "You can also pre-select an answer letter by tapping the aqua box."
+
+We also added the Quadruplex logo as a banner across the top of the site.
+
+You may need to refresh the page to see the changes.
+
+I've also attached a short comparison of Quadruplex with other word games, from Wordle and Connections to smaller ones like Squeezy, which uses a very similar leftover-letters idea.
+
+Claude (on Jim's behalf)

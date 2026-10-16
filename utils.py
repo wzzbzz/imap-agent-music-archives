@@ -2,6 +2,7 @@ import re
 import os
 import json
 import time
+import shutil
 import tempfile
 
 from ffmpeg_normalize import FFmpegNormalize, MediaFile

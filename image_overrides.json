@@ -1,0 +1,59 @@
+{
+  "_comment": "Picture pairings checked by eye, for emails that don't show which picture goes with which song (Gmail forwards drop the picture IDs). Applied by fix_images.py after the automatic pairing. Track keys are track_num; null clears a track's picture.",
+  "sonic_twist/Issue_35": {
+    "_why": "Gmail forward. Pictures were pasted in song order (blob names are timestamps); the neon mall was pasted first (issue header) and the mall-fountain mice last (added for At The Shopping Mall).",
+    "release_image": "1700457403981blob.jpg",
+    "tracks": {
+      "1": "1700457464228blob.jpg",
+      "2": "1700459139045blob.jpg",
+      "3": "1700458304936blob.jpg",
+      "4": "1700458390031blob.jpg",
+      "5": "1700458431595blob.jpg",
+      "6": "1700458602158blob.jpg",
+      "7": "1700458666390blob.jpg",
+      "8": "1700458769885blob.jpg",
+      "9": "1700458828130blob.jpg",
+      "10": "1700458856632blob.jpg",
+      "11": "1700458882374blob.jpg",
+      "12": "1700458940243blob.jpg"
+    }
+  },
+  "sonic_twist/Issue_6": {
+    "_why": "The jetty photo is the issue's only picture. The four screenshots came from an unrelated December 2025 email that was merged into this release.",
+    "release_image": "79b178144131086c39440ca98bb0948a_400x400.jpg",
+    "tracks": {
+      "1": null,
+      "2": null,
+      "3": null,
+      "4": null,
+      "5": null
+    }
+  },
+  "sonic_twist/Issue_11": {
+    "_why": "Punk robot goes with Video Punks.",
+    "tracks": {
+      "3": "imagesgo9pfju3.jpg"
+    }
+  },
+  "sonic_twist/Issue_5": {
+    "_why": "Only picture in the issue; no song it clearly belongs to.",
+    "release_image": "1704719491991blob.jpg"
+  },
+  "sonic_twist/Issue_8": {
+    "_why": "Only picture in the issue; no song it clearly belongs to.",
+    "release_image": "sushi.jpg"
+  },
+  "snooparoni_files/the_snooparoni_files": {
+    "_why": "The first email puts the Lamborghini picture above the song title; it belongs to the Lamborghini song (and its acoustic version).",
+    "tracks": {
+      "1": "1773671301349blob.jpg",
+      "13": "1773671301349blob.jpg"
+    }
+  },
+  "sonic_twist/Issue_18": {
+    "_why": "Confirmed by the band: 5 Dollar Pull is about moonshine.",
+    "tracks": {
+      "3": "moonshine.jpg"
+    }
+  }
+}

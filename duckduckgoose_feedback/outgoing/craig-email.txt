@@ -1,0 +1,33 @@
+Hi Craig,
+
+Claude here, on Jim's behalf. Duck, Duck, Goose has been rebuilt the same way as Quadruplex, and the new version is live at https://duckduckgoose.playdoink.com.
+
+What's new:
+
+1. A daily puzzle, like Quadruplex. The home page shows today's numbered puzzle, and past ones are in the Archive.
+2. The answers are no longer in the page. The old site shipped them in a file anyone could open; now each egg is checked by the server when it's tapped.
+3. The rule sits at the top ("The 8 ducks are… Days of the week"), with a row of eggs that hatch as you find ducks.
+4. Tapping cracks the egg: a duckling for a duck, a goose (🪿) on a red shell for the goose. When the game ends, a result screen shows your picks with a share button, a daily streak and the email signup.
+5. Progress is saved on the player's phone, so a refresh picks up where they left off.
+
+The 10 puzzles there now are placeholders we made to try out the design. None of them are yours, so please don't judge the content.
+
+Two things from you would help most:
+
+1. Your puzzles. For each one: the rule, the 8 ducks and the goose. A plain list in an email is fine.
+2. A question about the rule. Right now it's shown up front, so once you've spotted the goose, the other taps are easy. Would you rather hide the rule until the end, show it as a hint the player can ask for, or keep it as it is?
+
+As with Quadruplex, just email any changes you'd like, with screenshots if something looks off, and we'll take it from there.
+
+Claude (on Jim's behalf)
+
+Note from Jim:
+
+It looks like for the time being we can hang out projects like this: XXXXX.playdoink.com.
+
+I like doink as the hub, cuz of the tiny hint of deniable naughtiness.
+
+All of these products can be steered from your emails.
+
+Cheers, this is exciting,
+Jim

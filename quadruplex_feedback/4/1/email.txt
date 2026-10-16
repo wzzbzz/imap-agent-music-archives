@@ -1,0 +1,29 @@
+Subject: Re: quad how to play revision
+From: craigshillman@gmail.com
+Date: 2026-10-12 15:19:16-04:00
+Message-ID: CAP1SNZMXAsmM+m0ha8-YmcNzprdieN1RFm=rqd0P3qiX+EXG2A@mail.gmail.com
+Attachments: ['IMG_4263.jpeg']
+
+This might also be a good addition to step 3:
+
+
+
+On Mon, Oct 12, 2026 at 2:56 PM Craig Hillman <craigshillman@gmail.com>
+wrote:
+
+> I think game play is actually intuitive enough that this might be the
+> easiest fix to the instruction.
+>
+> Change the line:
+>
+> Tap letters to spell the blue word, then the pink word.
+> Tap the last letter you placed to undo it, or tap the first empty pink box
+> to switch words.
+>
+> To:
+>
+> Tap letters to spell the blue word, then the pink word.
+> Tap the last letter you placed to undo it, or tap the reset button to
+> clear the entire row.
+>
+>

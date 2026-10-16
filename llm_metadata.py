@@ -15,8 +15,8 @@ from pathlib import Path
 
 # Optional imports - only import if available
 try:
-    import google.generativeai as genai
-    import google.api_core.exceptions
+    from google import genai
+    from google.genai import types as genai_types
     GEMINI_AVAILABLE = True
 except ImportError:
     GEMINI_AVAILABLE = False
@@ -60,25 +60,30 @@ class MetadataGenerator:
         # Initialize provider
         if self.provider == "gemini":
             if not GEMINI_AVAILABLE:
-                raise ImportError("google-generativeai not installed. Run: pip install google-generativeai")
-            genai.configure(api_key=self.api_key)
-            # Try multiple model names in case one doesn't work
+                raise ImportError("google-genai not installed. Run: pip install google-genai")
+            self.gemini_client = genai.Client(api_key=self.api_key)
+            # Try multiple model names in order of preference
             model_names = [
-                'models/gemini-2.5-flash',      # Latest fast model
-                'models/gemini-flash-latest',    # Fallback
-                'models/gemini-2.0-flash',       # Older fast version
-                'models/gemini-pro-latest',      # Pro version
+                'gemini-2.5-flash',      # Latest fast model
+                'gemini-2.0-flash',      # Older fast version
+                'gemini-1.5-flash',      # Stable fallback
+                'gemini-1.5-pro',        # Pro fallback
             ]
-            self.model = None
+            self.gemini_model_name = None
             for model_name in model_names:
                 try:
-                    self.model = genai.GenerativeModel(model_name)
+                    # Quick probe: generate a trivial request to verify the model works
+                    self.gemini_client.models.generate_content(
+                        model=model_name,
+                        contents="ping",
+                    )
+                    self.gemini_model_name = model_name
                     print(f"✓ Using Gemini model: {model_name}")
                     break
-                except Exception as e:
+                except Exception:
                     continue
-            
-            if self.model is None:
+
+            if self.gemini_model_name is None:
                 raise ValueError("Could not initialize any Gemini model. Check API key and available models.")
         
         elif self.provider == "openai":
@@ -171,9 +176,12 @@ Return ONLY valid JSON matching the schema above."""
     
     def _call_gemini(self, prompt: str) -> Dict:
         """Call Gemini API"""
-        response = self.model.generate_content(
-            prompt,
-            generation_config={"response_mime_type": "application/json"}
+        response = self.gemini_client.models.generate_content(
+            model=self.gemini_model_name,
+            contents=prompt,
+            config=genai_types.GenerateContentConfig(
+                response_mime_type="application/json"
+            ),
         )
         return json.loads(response.text)
     
@@ -267,17 +275,16 @@ def generate_metadata_for_release(release_dir: Path, provider: str = "gemini",
 def list_available_gemini_models():
     """List all available Gemini models for your API key"""
     if not GEMINI_AVAILABLE:
-        print("❌ google-generativeai not installed")
+        print("❌ google-genai not installed")
         return
-    
+
     try:
         from config import GEMINI_KEY
-        genai.configure(api_key=GEMINI_KEY)
-        
+        client = genai.Client(api_key=GEMINI_KEY)
+
         print("📋 Available Gemini Models:")
-        for model in genai.list_models():
-            if 'generateContent' in model.supported_generation_methods:
-                print(f"  • {model.name}")
+        for model in client.models.list():
+            print(f"  • {model.name}")
     except Exception as e:
         print(f"❌ Error listing models: {e}")
 

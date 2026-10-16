@@ -1,0 +1,12 @@
+Subject: QUDRUPLEX landscape orientation
+From: craigshillman@gmail.com
+Date: 2026-10-13 05:58:26-04:00
+Message-ID: CAP1SNZNdMvpdtG+pSQRNBMFgCwZu6ENLDg7UUE0=78hU7ZgB9g@mail.gmail.com
+Attachments: ['IMG_4275.png']
+
+Moving back and forth from Portrait to Landscape orientation on my iPhone
+occasionally results in this odd sizing of the game in landscape mode (see
+attached photo).
+
+Maybe this is a result of the Chrome browser; I haven't checked it out on
+Safari, etc.

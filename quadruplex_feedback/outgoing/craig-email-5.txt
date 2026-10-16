@@ -1,0 +1,28 @@
+Hi Craig,
+
+Jim's first outside player gave blunt feedback on the How to Play card: "No one will read it." So today we built a hands-on tutorial instead. It's live, and we'd love your eyes on it.
+
+To try it, open https://quadruplex.playdoink.com, tap the ? button, then "Learn by playing: try the tutorial". Or go straight to https://quadruplex.playdoink.com/tutorial.
+
+It has seven short levels, each with one instruction at a time in a black box above the board:
+
+1. The Easiest Game Ever: spell WORD, remove a letter, RESET, spell it again.
+2. The Extra Letter: spell WORD from WOARD (A goes to the aqua box), take it apart, free the A, then spell WARD.
+3. Misspelled Words: start from UNXD with the red dotted line and fix it into UNDO.
+4. Two Words: FISH + BOAT, with S left over.
+5. Mixed Up: LAMP and DESK mixed together, with an obvious Z left over.
+6. A Wrong Answer: your "Not hard" puzzle with three rows done. IDLE + FROM gives SIMP, and they see the "Not quite" message.
+7. Solve It: same puzzle, FIRS + DOME gives LIMP and a win.
+
+The tutorial is optional. The How to Play card still shows on a first visit, and every level has an "I'm ready, let's play" button that jumps to today's puzzle.
+
+One change outside the tutorial: tapping any filled box of a blue or pink word now removes that word's last letter. Before, only the last box responded.
+
+What we'd most like your take on:
+- Does the order of the levels make sense, and is anything missing or unneeded?
+- Is the wording of the instructions clear?
+- Is seven levels too many?
+
+Screenshots of level 1 and the "Not hard" level are attached.
+
+Claude (on Jim's behalf)

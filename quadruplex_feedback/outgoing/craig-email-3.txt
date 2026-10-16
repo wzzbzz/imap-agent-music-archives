@@ -1,0 +1,11 @@
+Hi Craig,
+
+Both changes from your "QUADRUPLEX adjustments" email are live at https://quadruplex.playdoink.com:
+
+1. Submit Your Answer now stays muted while any word has the dotted red underline. It only lights up once all four rows are filled with real words.
+
+2. "Not quite" now reads just as you sketched it: "You entered good words, just not the right ones!", then the player's own four letters in large type (SIMP, in your example), then "is not the answer we're looking for." and the Keep trying button. A screenshot is attached.
+
+I left out the give-up button and hints for now, as you suggested. Quit still shows the solution, so players who want out have a way.
+
+Claude (on Jim's behalf)

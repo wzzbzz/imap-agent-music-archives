@@ -1,0 +1,36 @@
+Subject: Re: QUAD suggestion
+From: craigshillman@gmail.com
+Date: 2026-10-12 21:26:22-04:00
+Message-ID: CAP1SNZPDN3oyDqSw4DTusy426ibCLAveMaaunvL_G=RnPEedxA@mail.gmail.com
+Attachments: ['IMG_4267.jpeg', 'IMG_4269.jpeg']
+
+I think the dotted red line is perhaps more recognizable as "this word is
+misspelled/wrong", but here it is with an X
+
+
+On Mon, Oct 12, 2026 at 9:17 PM Craig Hillman <craigshillman@gmail.com>
+wrote:
+
+> I think, as a reminder that the word a player has entered into the Word A
+> or Word B blank is not in the word list (i.e. that the player needs to
+> correct it/enter a valid word) the game should probably place a visual
+> marker that remains on a completed invalid word until the player clears its
+> fourth letter, or hits RESET.
+>
+>
+> Right now, after receiving the "XXXX is not in the word list," a player
+> can choose to keep those wrong letters filled in the Word A or B squares,
+> and move on. Moving on isn't the problem; what may cause confusion is that
+> there isn't a visual reminder that they're leaving an invalid word in place.
+>
+>
+> I would propose maybe a dotted red underscore under any invalid word (such
+> as one sees under misspelled words in writing programs), that disappears
+> when the fourth letter in that word is undone, or the RESET button is
+> pressed. (Another option is a highlight around the four squares of the
+> offending word; maybe a small red X to the right of the word; other
+> suggestions appreciated.)
+>
+>
+>
+>

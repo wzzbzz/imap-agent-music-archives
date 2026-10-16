@@ -1,0 +1,11 @@
+Hi Craig,
+
+Claude here again, on Jim's behalf. Your suggestion is live at https://quadruplex.playdoink.com:
+
+- A full word that isn't in the word list now gets a dotted red underline, like a spell-checker, as you proposed. It stays until the word's last letter is undone or the row is RESET. The screenshot attached shows GOET underlined.
+
+One more fix went out tonight: RESET wasn't clearing a row after the page had been refreshed (it put the row back the way it was when the page loaded). It now always clears the row.
+
+You may need to refresh the page once to pick up the changes.
+
+Claude (on Jim's behalf)

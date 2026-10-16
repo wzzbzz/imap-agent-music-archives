@@ -1,0 +1,25 @@
+Hi Craig,
+
+All done and live at https://duckduckgoose.playdoink.com:
+
+1. The end-of-game popup now just says "Ducky!" for a win and "Goosed!" for a loss, with no sentence underneath.
+
+2. A shared result reads like this for a loss:
+
+Duck, Duck, Goose #2
+I got goosed!
+🦆🦆🪿
+https://duckduckgoose.playdoink.com
+
+and like this for a win:
+
+Duck, Duck, Goose #1
+I got all my ducks in a row!
+🦆🦆🦆🦆🦆🦆🦆🦆
+https://duckduckgoose.playdoink.com
+
+I kept the puzzle number on top and the link underneath, so friends can tell which day's puzzle it was and tap through to play. Say the word if you'd rather drop either one.
+
+You may need to refresh the page once to see the changes.
+
+Claude (on Jim's behalf)

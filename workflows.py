@@ -387,6 +387,47 @@ SNOOPARONI_FILES_WORKFLOW = WorkflowConfig(
     merge_fragments=True,  # Multiple emails may contribute to one release
 )
 
+HALLOWEEN_FILES_WORKFLOW = WorkflowConfig(
+    name="halloween_files",
+    description="The Halloween Files — the Jackie Puppet Band's Halloween songs",
+    collection_type="named_release",
+    base_dir="archives/halloween_files",
+    folder_pattern="{title}",  # User-supplied title per release, e.g. "the_halloween_files"
+
+    sender=None,         # Curated by Message-ID
+    subject_filter=None, # Curated by Message-ID
+
+    attachment_processors=[
+        AttachmentProcessor(
+            name="zip_extractor",
+            file_patterns=["*.zip"],
+            handler="process_zip_attachment",
+        ),
+        AttachmentProcessor(
+            name="audio_normalizer",
+            file_patterns=["*.mp3", "*.m4a", "*.wav"],
+            handler="normalize_audio",
+            options={"target_lufs": -16.0, "bitrate": "320k"}
+        ),
+        AttachmentProcessor(
+            name="image_saver",
+            file_patterns=["*.jpg", "*.jpeg", "*.png", "*.gif", "*.bmp", "*.webp"],
+            handler="save_image",
+            options={}
+        ),
+        AttachmentProcessor(
+            name="lyrics_extractor",
+            file_patterns=["*.docx"],
+            handler="extract_docx_text",
+            options={"field_name": "lyrics"}
+        ),
+    ],
+
+    normalize_audio=True,
+    audio_output_format="mp3",
+    merge_fragments=True,  # Multiple emails may contribute to one release
+)
+
 SMORES_WORKFLOW = WorkflowConfig(
     name="smores",
     description="S'Mores radio show archives",
@@ -433,5 +474,6 @@ WORKFLOWS = {
     "mixed_nuts": MIXED_NUTS_WORKFLOW,
     "nice_threads": NICE_THREADS_WORKFLOW,
     "snooparoni_files": SNOOPARONI_FILES_WORKFLOW,
+    "halloween_files": HALLOWEEN_FILES_WORKFLOW,
     "smores": SMORES_WORKFLOW,
 }

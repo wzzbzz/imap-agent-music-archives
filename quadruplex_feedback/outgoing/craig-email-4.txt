@@ -1,0 +1,11 @@
+Hi Craig,
+
+Thanks for the landscape screenshot. That's fixed and live at https://quadruplex.playdoink.com.
+
+The cause: when a phone is held sideways with the browser bars showing, the screen is short, so the board shrinks to fit. The tiles got narrower than their letters and stopped shrinking in height, which made them tall and skinny. It wasn't Chrome-specific; Jim saw the same thing on Android. Tiles now always stay square.
+
+While I was at it, I made the board bigger when the phone is sideways. The Today / Archive / ? links moved from the top of the page into the column under the clue, and the board uses the freed space, so tiles are about 25% bigger with all four rows still on screen. A screenshot is attached.
+
+If you still see odd sizing after rotating, a screenshot like the last one is the most helpful thing.
+
+Claude (on Jim's behalf)

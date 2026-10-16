@@ -69,7 +69,7 @@ def fetch_emails(arguments):
             return
         mailbox.folder.set(folder)
         print(f"Debug:  {query}")
-        for msg in mailbox.fetch(query,reverse=True):
+        for msg in mailbox.fetch(query, reverse=True, mark_seen=arguments.get("mark_seen", False)):
             yield msg
 
 

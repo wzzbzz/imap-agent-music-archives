@@ -22,5 +22,10 @@ python generate_manifests.py >> "logs/manifests.log" 2>&1
 echo "=== Generating track registry at $(date) ===" >> "logs/manifests.log" 2>&1
 python generate_track_registry.py >> "logs/manifests.log" 2>&1
 
+# Rebuild the player index and the Open Graph share pages (needs PLAYER_BASE_URL in .env)
+echo "=== Generating player index and share pages at $(date) ===" >> "logs/manifests.log" 2>&1
+python generate_player_index.py >> "logs/manifests.log" 2>&1
+python generate_share_pages.py >> "logs/manifests.log" 2>&1
+
 echo "=== Completed at $(date) ===" >> "logs/manifests.log" 2>&1
 echo "" >> "logs/manifests.log" 2>&1
