@@ -19,3 +19,4 @@ docker compose down            # stop (data stays in the song_archive_data volum
 
 - `link_credits.py` turns `version.credits_as_written` into people and credits (aliases and rules are at the top of the file). It refuses to run once the catalog is imported, since it rebuilds the person table.
 - `import_catalog.py` imports the JackiePuppet catalog (songs, credits, characters, locations, settings, themes, title list). One-shot; usage in its docstring.
+- `load_new_releases.py` adds releases archived on disk (`archives/*/*/metadata.json`) that aren't in the database yet. Rerunnable; `--dry-run` shows what it would do.

@@ -79,6 +79,14 @@ def parse_line(line):
         return OVERRIDES[line], []
     credits, skipped = [], []
     body = line.strip()
+    # "Brad Kleiman (title by X; lyrics written 2014)": pick "title by" out of the aside, keep the rest as notes
+    m = re.match(r"^([^()]+?)\s*\((.*)\)\s*$", body)
+    if m and not body.startswith("("):
+        for clause in m[2].split(";"):
+            t = re.match(r"\s*title by (.+)", clause.strip(), re.I)
+            if t:
+                credits += [(n, "title", "version") for n in names(t[1])]
+        body = m[1]
     if body.startswith("(") and body.endswith(")"):
         body = body[1:-1]
     clauses = re.split(r";|\n|/\s*(?=(?:music|lyrics|words)\b)|,\s*(?=(?:music|performed|sung)\b)", body, flags=re.I)
