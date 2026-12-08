@@ -62,7 +62,9 @@ PERSON_NOTES = {
     "Ronnie Mund": "Cast member of The Howard Stern Show",
     "E. Villegas": "Musician from Vegas; wrote riffs, one of which became Tripwire",
     "Dean Rane": "Rock n roller from NY",
+    "Jackie Puppet": "Core members Jim, Brad and Joe; often joined by others, so the lineup is loose",
 }
+GROUP_MEMBERS = {"Jackie Puppet": ["Jim Williams", "Brad Kleiman", "Joe Braverman"]}
 # songs.json entries whose credit list is broken; fixed from songs-old.json
 CREDIT_FIX = {"interloper": [("Brad Kleiman", "lyrics"), ("Jim Williams", "music")]}
 KINDS = {"Jackie Puppet": "group", "Jackie Town": "group", "Stupid Town": "group", "CoPilot": "ai"}
@@ -290,6 +292,10 @@ def main():
         # real people who also appear as characters in songs
         cur.execute("UPDATE person SET kind = 'human' WHERE name = ANY(%s)",
                     (["Lou Reed", "David Bowie", "David Johansen", "Robin Quivers", "Dean Rane"],))
+        for group, members in GROUP_MEMBERS.items():
+            for m in members:
+                cur.execute("""INSERT INTO group_member SELECT g.id, p.id FROM person g, person p
+                               WHERE g.name = %s AND p.name = %s ON CONFLICT DO NOTHING""", (group, m))
         for name, note in PERSON_NOTES.items():
             cur.execute("UPDATE person SET notes = %s WHERE name = %s", (note, name))
         print(stats)
