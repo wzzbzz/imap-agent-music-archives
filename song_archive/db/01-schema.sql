@@ -23,6 +23,7 @@ CREATE TABLE song (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     title       text NOT NULL,
     notes       text,
+    source_ref  text UNIQUE,     -- id in the source it was loaded from, e.g. song-0001
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 
@@ -33,7 +34,9 @@ CREATE TABLE version (
     title         text,            -- only when this version is titled differently from the song
     lyrics        text,
     date_written  text,            -- free text on purpose: the archive has values like "1/19"
+    credits_as_written text,       -- raw credit lines from the archive, before they become person credits
     notes         text,
+    source_ref    text UNIQUE,
     created_at    timestamptz NOT NULL DEFAULT now()
 );
 
@@ -58,6 +61,7 @@ CREATE TABLE take (
     audio_md5         text UNIQUE,
     duration_seconds  numeric,
     notes             text,
+    source_ref        text UNIQUE,
     created_at        timestamptz NOT NULL DEFAULT now()
 );
 
@@ -88,6 +92,7 @@ CREATE TABLE release (
     released_on    date,
     image_path     text,
     notes          text,
+    source_ref     text UNIQUE,
     UNIQUE (collection_id, number)
 );
 
@@ -98,6 +103,7 @@ CREATE TABLE release_track (
     position         int NOT NULL,
     title_as_listed  text,
     notes            text,
+    extra            jsonb,         -- other per-track fields from the archive (sources, links, track image)
     UNIQUE (release_id, position)
 );
 

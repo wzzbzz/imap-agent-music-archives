@@ -8,15 +8,17 @@
 <section class="version">
   <h2>Version {{ v.label or loop.index }}{% if v.title %}: {{ v.title }}{% endif %}</h2>
   <p><b>Written by</b>
-    {% for c in v.credits %}{{ person(c) }}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">no credits</span>{% endfor %}
+    {% for c in v.credits %}{{ person(c) }}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">no linked people</span>{% endfor %}
     {% if v.date_written %}<span class="muted">· written {{ v.date_written }}</span>{% endif %}</p>
+  {% if v.credits_as_written %}<p><b>Credits as written</b></p><pre class="lyrics">{{ v.credits_as_written }}</pre>{% endif %}
+  {% if v.notes %}<p class="muted">{{ v.notes }}</p>{% endif %}
   {% if v.lyrics %}<details><summary>Lyrics</summary><pre class="lyrics">{{ v.lyrics }}</pre></details>{% endif %}
   <h3>Takes</h3>
   {% if v.takes %}
   <table>
-    <tr><th>#</th><th>Kind</th><th>Recorded</th><th>Credits</th><th>Released on</th></tr>
+    <tr><th>#</th><th>Kind</th><th>Length</th><th>Audio</th><th>Credits</th><th>Released on</th></tr>
     {% for t in v.takes %}
-    <tr><td>{{ t.id }}</td><td>{{ t.kind or '' }}</td><td>{{ t.recorded_on or '' }}</td>
+    <tr><td>{{ t.id }}</td><td>{{ t.kind or '' }}</td><td>{% if t.duration_seconds %}{{ (t.duration_seconds // 60)|int }}:{{ '%02d'|format((t.duration_seconds % 60)|int) }}{% endif %}</td><td class="muted">{{ (t.audio_path or '').split('/')[-1] }}{% if t.notes %}<br>{{ t.notes }}{% endif %}</td>
       <td>{% for c in t.credits %}{{ person(c) }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
       <td>{% for r in t.releases %}<a href="/releases/{{ r.id }}">{{ r.collection }} {{ r.number or r.name }}</a> #{{ r.position }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>
     {% endfor %}
