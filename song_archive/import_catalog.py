@@ -70,6 +70,8 @@ GROUP_MEMBERS = {
     "Stupid Town": [("Nicole Magnani", "keys"), ("Sarah Morgan", "vocals"), ("Robyn O'Brien", "vocals"),
                     ("Jim Williams", "guitar"), ("Amy Gerst", "bass"), ("Cesar Baez", "drums")],
 }
+# catalog songs Jim does not want in the archive
+EXCLUDE = {"the-little-house-that-shouldn-t"}  # a ChatGPT song (Jim, 2026-12-08)
 # songs.json entries whose credit list is broken; fixed from songs-old.json
 CREDIT_FIX = {"interloper": [("Brad Kleiman", "lyrics"), ("Jim Williams", "music")]}
 KINDS = {"Jackie Puppet": "group", "Jackie Town": "group", "Stupid Town": "group", "CoPilot": "ai"}
@@ -232,6 +234,8 @@ def main():
 
         # main catalog: data-files/songs.json (slug references)
         for s in load("songs.json"):
+            if s["slug"] in EXCLUDE:
+                continue
             alts = s.get("alternate_titles", []) + ([s["alternate_title"]] if s.get("alternate_title") else [])
             sid = upsert_song(s["title"], s["slug"], alts, s.get("notes"))
             for name, role in CREDIT_FIX.get(s["slug"], []):
