@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Themes &amp; places{% endblock %}
+{% macro tree(nodes, key) %}<ul class="tree">{% for n in nodes %}<li><a href="/?{{ key }}={{ n.id }}">{{ n.name }}</a> <span class="muted">{{ n.songs }}</span>{% if n.children %}{{ tree(n.children, key) }}{% endif %}</li>{% endfor %}</ul>{% endmacro %}
+{% macro flat(items, href) %}<ul class="cols">{% for n in items %}<li><a href="{{ href }}{{ n.id }}">{{ n.name }}</a> <span class="muted">{{ n.songs }}</span></li>{% endfor %}</ul>{% endmacro %}
+{% block content %}
+{% if not (themes or locations or settings or characters) %}<div class="empty">No themes, places or settings yet.</div>{% endif %}
+{% if themes %}<h2>Themes</h2><div class="cols">{{ tree(themes, 'theme') }}</div>{% endif %}
+{% if locations %}<h2>Locations</h2><div class="cols">{{ tree(locations, 'location') }}</div>{% endif %}
+{% if settings %}<h2>Settings</h2>{{ flat(settings, '/?setting=') }}{% endif %}
+{% if characters %}<h2>Characters</h2>{{ flat(characters, '/people/') }}{% endif %}
+{% endblock %}

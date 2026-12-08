@@ -4,6 +4,14 @@
 {% block content %}
 <h1>{{ song.title }}</h1>
 {% if song.notes %}<p>{{ song.notes }}</p>{% endif %}
+{% macro chips(items, key) %}{% for x in items %}<a class="tag" href="/?{{ key }}={{ x.id }}">{% if x.parent %}{{ x.parent }} › {% endif %}{{ x.name }}</a> {% endfor %}{% endmacro %}
+<table class="details">
+  {% if alt_titles %}<tr><th>Also titled</th><td>{% for a in alt_titles %}{{ a.title }}{% if not loop.last %}; {% endif %}{% endfor %}</td></tr>{% endif %}
+  {% if characters %}<tr><th>Characters</th><td>{% for c in characters %}<a class="tag character" href="/people/{{ c.id }}">{{ c.name }}</a> {% endfor %}</td></tr>{% endif %}
+  {% if locations %}<tr><th>Locations</th><td>{{ chips(locations, 'location') }}</td></tr>{% endif %}
+  {% if settings %}<tr><th>Settings</th><td>{{ chips(settings, 'setting') }}</td></tr>{% endif %}
+  {% if themes %}<tr><th>Themes</th><td>{{ chips(themes, 'theme') }}</td></tr>{% endif %}
+</table>
 {% for v in versions %}
 <section class="version">
   <h2>Version {{ v.label or loop.index }}{% if v.title %}: {{ v.title }}{% endif %}</h2>

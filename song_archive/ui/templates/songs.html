@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <form><input name="search" value="{{ search }}" placeholder="Search titles"> <button>Search</button></form>
-<p class="muted">{{ songs|length }} songs</p>
+<p class="muted">{{ songs|length }} songs{% if label %} · {{ label }} · <a href="/">clear</a>{% endif %}</p>
 {% if songs %}
 <table>
   <tr><th>Title</th><th>Authors</th><th>Versions</th><th>Takes</th></tr>

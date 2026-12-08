@@ -120,3 +120,69 @@ CREATE INDEX ON take (version_id);
 CREATE INDEX ON take_credit (person_id);
 CREATE INDEX ON release (collection_id);
 CREATE INDEX ON release_track (take_id);
+
+-- ── Song details (from the JackiePuppet catalog) ─────────────────────────────
+-- All attach to the song, not a version: the catalog describes songs as a whole.
+
+ALTER TABLE song ADD COLUMN slug text UNIQUE;          -- catalog slug, used to match catalog entries
+ALTER TABLE person ADD COLUMN slug text UNIQUE;
+
+CREATE TABLE song_alt_title (
+    song_id  bigint NOT NULL REFERENCES song(id) ON DELETE CASCADE,
+    title    text NOT NULL,
+    PRIMARY KEY (song_id, title)
+);
+
+-- Characters who appear in a song. A character is a person row with kind = 'character'.
+CREATE TABLE song_character (
+    song_id    bigint NOT NULL REFERENCES song(id) ON DELETE CASCADE,
+    person_id  bigint NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+    PRIMARY KEY (song_id, person_id)
+);
+
+-- Places, as a tree (Africa > The Serengeti)
+CREATE TABLE location (
+    id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    slug       text NOT NULL UNIQUE,
+    name       text NOT NULL,
+    parent_id  bigint REFERENCES location(id)
+);
+CREATE TABLE song_location (
+    song_id      bigint NOT NULL REFERENCES song(id) ON DELETE CASCADE,
+    location_id  bigint NOT NULL REFERENCES location(id) ON DELETE CASCADE,
+    PRIMARY KEY (song_id, location_id)
+);
+
+-- Situations or events a song is set in ("Disco Demolition Night", "Spring break")
+CREATE TABLE setting (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    slug         text NOT NULL UNIQUE,
+    name         text NOT NULL,
+    description  text
+);
+CREATE TABLE song_setting (
+    song_id     bigint NOT NULL REFERENCES song(id) ON DELETE CASCADE,
+    setting_id  bigint NOT NULL REFERENCES setting(id) ON DELETE CASCADE,
+    PRIMARY KEY (song_id, setting_id)
+);
+
+-- Subjects, as a tree (alcohol > Boone's Farm)
+CREATE TABLE theme (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    slug         text NOT NULL UNIQUE,
+    name         text NOT NULL,
+    description  text,
+    parent_id    bigint REFERENCES theme(id)
+);
+CREATE TABLE song_theme (
+    song_id   bigint NOT NULL REFERENCES song(id) ON DELETE CASCADE,
+    theme_id  bigint NOT NULL REFERENCES theme(id) ON DELETE CASCADE,
+    PRIMARY KEY (song_id, theme_id)
+);
+
+CREATE INDEX ON song_character (person_id);
+CREATE INDEX ON song_location (location_id);
+CREATE INDEX ON song_setting (setting_id);
+CREATE INDEX ON song_theme (theme_id);
+CREATE INDEX ON location (parent_id);
+CREATE INDEX ON theme (parent_id);
