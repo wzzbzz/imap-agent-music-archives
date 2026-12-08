@@ -14,3 +14,8 @@ docker compose down            # stop (data stays in the song_archive_data volum
 ## Loading the draft translation
 
 `load_translation.py` loads `~/music-social/drafts/song-translation/song-model-translation.json` into an empty database (one transaction; refuses if songs already exist). The usage line is in its docstring. Credits go into `version.credits_as_written` verbatim; no people are created yet.
+
+## Credits and the JackiePuppet catalog
+
+- `link_credits.py` turns `version.credits_as_written` into people and credits (aliases and rules are at the top of the file). It refuses to run once the catalog is imported, since it rebuilds the person table.
+- `import_catalog.py` imports the JackiePuppet catalog (songs, credits, characters, locations, settings, themes, title list). One-shot; usage in its docstring.

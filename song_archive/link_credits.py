@@ -115,6 +115,9 @@ def main():
                         c, s = parse_line(line)
                         print(repr(line), "->", c, "| note:" if s else "", s if s else "")
             return
+        cur.execute("SELECT count(*) FROM song WHERE slug IS NOT NULL")
+        if cur.fetchone()[0]:
+            sys.exit("the JackiePuppet catalog is loaded; rerunning would wipe its credits and characters")
         cur.execute("TRUNCATE version_credit, take_credit, group_member, person RESTART IDENTITY")
         people = {}
 
