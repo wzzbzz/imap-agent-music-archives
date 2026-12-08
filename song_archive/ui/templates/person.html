@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ person.name }}{% endblock %}
 {% block content %}
-<h1>{{ person.name }} {% if person.kind == 'ai' %}<span class="tag ai">AI</span>{% endif %}</h1>
+<h1>{{ person.name }} {% if person.kind != 'human' %}<span class="tag {{ person.kind }}">{{ person.kind }}</span>{% endif %}</h1>
 <h2>Wrote</h2>
 {% if written %}<table>{% for w in written %}<tr><td><a href="/songs/{{ w.song_id }}">{{ w.title }}</a> {{ w.label or '' }}</td><td>{{ w.role }}</td></tr>{% endfor %}</table>
 {% else %}<p class="muted">Nothing yet.</p>{% endif %}

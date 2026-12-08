@@ -14,7 +14,7 @@
 CREATE TABLE person (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name        text NOT NULL UNIQUE,
-    kind        text NOT NULL DEFAULT 'human' CHECK (kind IN ('human', 'ai')),
+    kind        text NOT NULL DEFAULT 'human' CHECK (kind IN ('human', 'ai', 'character')),  -- character: a fictional singer such as Detective Snooparoni
     notes       text,
     created_at  timestamptz NOT NULL DEFAULT now()
 );

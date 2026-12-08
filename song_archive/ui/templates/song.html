@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ song.title }}{% endblock %}
-{% macro person(c) %}<a href="/people/{{ c.person_id }}">{{ c.name }}</a>{% if c.kind == 'ai' %} <span class="tag ai">AI</span>{% endif %} <span class="muted">({{ c.role }})</span>{% endmacro %}
+{% macro person(c) %}<a href="/people/{{ c.person_id }}">{{ c.name }}</a>{% if c.kind != 'human' %} <span class="tag {{ c.kind }}">{{ c.kind }}</span>{% endif %} <span class="muted">({{ c.role }})</span>{% endmacro %}
 {% block content %}
 <h1>{{ song.title }}</h1>
 {% if song.notes %}<p>{{ song.notes }}</p>{% endif %}
