@@ -7,6 +7,7 @@ Rules (from Jim, 2026-12-08):
   BK = Brad Kleiman; Slim = JW = Jim Williams; Saxy = Joe Braverman; Joaner = Joaner Garrett
   "title by" is a credit; "inspired by" is a note (left in the raw text only)
   "sung by" can be a character or a person
+  Mr. Fantasy is a performer; Jackie Town is a band of Jim, Brad, Joe, Nicole Magnani and Sarah Morgan
 """
 import os
 import re
@@ -17,12 +18,14 @@ import psycopg
 ALIASES = {
     "BK": "Brad Kleiman", "Brad Keiman": "Brad Kleiman", "BradKleiman": "Brad Kleiman",
     "Slim": "Jim Williams", "JW": "Jim Williams",
-    "Saxy": "Joe Braverman", "Joe Bravernan": "Joe Braverman",
+    "Saxy": "Joe Braverman", "Joe Bravernan": "Joe Braverman", "Saxophone Joe": "Joe Braverman",
     "Joaner": "Joaner Garrett",
 }
 # Fictional singers/namers. Anything else credited with "sung by" also counts as a character.
 CHARACTERS = {"Detective Snooparoni", "Elroy Jetson", "Scuba Bob", "accomplice #1", "a neighbor",
               "Frisbee Fritz", "Scrimshaw Sneed", "the narrator", "Ridge Forrester"}
+GROUPS = {"Jackie Town": ["Jim Williams", "Brad Kleiman", "Joe Braverman", "Nicole Magnani", "Sarah Morgan"]}
+PERSON_NOTES = {"Mr. Fantasy": "Performer"}
 
 # role phrase -> (role, target). target: version credit or take credit. None = note only.
 ROLES = [
@@ -112,13 +115,15 @@ def main():
                         c, s = parse_line(line)
                         print(repr(line), "->", c, "| note:" if s else "", s if s else "")
             return
-        cur.execute("TRUNCATE version_credit, take_credit, person RESTART IDENTITY")
+        cur.execute("TRUNCATE version_credit, take_credit, group_member, person RESTART IDENTITY")
         people = {}
 
         def person(name, role):
             if name not in people:
-                kind = "character" if name in CHARACTERS or (role == "sung by" and name not in ALIASES.values()) else "human"
-                cur.execute("INSERT INTO person (name, kind) VALUES (%s, %s) RETURNING id", (name, kind))
+                kind = ("group" if name in GROUPS else
+                        "character" if name in CHARACTERS or (role == "sung by" and name not in ALIASES.values()) else "human")
+                cur.execute("INSERT INTO person (name, kind, notes) VALUES (%s, %s, %s) RETURNING id",
+                            (name, kind, PERSON_NOTES.get(name)))
                 people[name] = cur.fetchone()[0]
             return people[name]
 
@@ -137,7 +142,11 @@ def main():
                         cur.execute("""INSERT INTO take_credit (take_id, person_id, role, credit_as_written, position)
                                        SELECT id, %s, %s, %s, %s FROM take WHERE version_id = %s ON CONFLICT DO NOTHING""",
                                     (pid, role, line, pos, vid))
-        for t in ("person", "version_credit", "take_credit"):
+        for group, members in GROUPS.items():
+            gid = person(group, None)
+            for m in members:
+                cur.execute("INSERT INTO group_member (group_id, member_id) VALUES (%s, %s)", (gid, person(m, None)))
+        for t in ("person", "group_member", "version_credit", "take_credit"):
             cur.execute(f"SELECT count(*) FROM {t}")
             print(f"{t:15} {cur.fetchone()[0]}")
 

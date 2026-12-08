@@ -14,9 +14,16 @@
 CREATE TABLE person (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name        text NOT NULL UNIQUE,
-    kind        text NOT NULL DEFAULT 'human' CHECK (kind IN ('human', 'ai', 'character')),  -- character: a fictional singer such as Detective Snooparoni
+    kind        text NOT NULL DEFAULT 'human' CHECK (kind IN ('human', 'ai', 'character', 'group')),  -- character: fictional singer; group: a band
     notes       text,
     created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- Members of a group (a band is a person row with kind = 'group')
+CREATE TABLE group_member (
+    group_id    bigint NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+    member_id   bigint NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, member_id)
 );
 
 CREATE TABLE song (

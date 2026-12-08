@@ -82,7 +82,11 @@ def person(request: Request, person_id: int):
                     JOIN take t ON t.id = tc.take_id JOIN version v ON v.id = t.version_id
                     JOIN song s ON s.id = v.song_id
                    WHERE tc.person_id = %s ORDER BY lower(s.title)""", person_id)
-    return page(request, "person.html", person=p, written=written, played=played)
+    members = q("""SELECT p.id, p.name FROM group_member g JOIN person p ON p.id = g.member_id
+                    WHERE g.group_id = %s ORDER BY p.name""", person_id)
+    groups = q("""SELECT p.id, p.name FROM group_member g JOIN person p ON p.id = g.group_id
+                   WHERE g.member_id = %s ORDER BY p.name""", person_id)
+    return page(request, "person.html", person=p, written=written, played=played, members=members, groups=groups)
 
 
 @app.get("/releases")
