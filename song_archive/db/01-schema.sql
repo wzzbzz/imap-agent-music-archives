@@ -23,6 +23,7 @@ CREATE TABLE person (
 CREATE TABLE group_member (
     group_id    bigint NOT NULL REFERENCES person(id) ON DELETE CASCADE,
     member_id   bigint NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+    role        text,       -- instrument or part, e.g. guitar, vocals
     PRIMARY KEY (group_id, member_id)
 );
 
