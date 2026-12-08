@@ -287,6 +287,9 @@ def main():
                                 WHERE date_written IS NULL AND song_id = (SELECT id FROM song WHERE slug = %s)""",
                             (d["name"], slug))
 
+        # real people who also appear as characters in songs
+        cur.execute("UPDATE person SET kind = 'human' WHERE name = ANY(%s)",
+                    (["Lou Reed", "David Bowie", "David Johansen", "Robin Quivers", "Dean Rane"],))
         for name, note in PERSON_NOTES.items():
             cur.execute("UPDATE person SET notes = %s WHERE name = %s", (note, name))
         print(stats)
