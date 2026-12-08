@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ release.collection }} {{ release.number or release.name }}{% endblock %}
+{% block content %}
+<h1>{{ release.collection }} {{ release.number or release.name }}</h1>
+{% if release.released_on %}<p class="muted">{{ release.released_on }}</p>{% endif %}
+<table>
+  <tr><th>#</th><th>Song</th><th>Listed as</th><th>Take</th></tr>
+  {% for t in tracks %}
+  <tr><td>{{ t.position }}</td><td><a href="/songs/{{ t.song_id }}">{{ t.title }}</a></td><td>{{ t.title_as_listed or '' }}</td><td>{{ t.kind or '' }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

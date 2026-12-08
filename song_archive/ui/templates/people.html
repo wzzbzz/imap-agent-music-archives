@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+{% if people %}
+<table>
+  <tr><th>Name</th><th>Kind</th><th>Version credits</th><th>Take credits</th></tr>
+  {% for p in people %}
+  <tr><td><a href="/people/{{ p.id }}">{{ p.name }}</a></td><td>{{ p.kind }}</td><td>{{ p.version_credits }}</td><td>{{ p.take_credits }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<div class="empty">No people yet.</div>{% endif %}
+{% endblock %}

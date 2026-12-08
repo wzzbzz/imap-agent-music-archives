@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<form><input name="search" value="{{ search }}" placeholder="Search titles"> <button>Search</button></form>
+<p class="muted">{{ songs|length }} songs</p>
+{% if songs %}
+<table>
+  <tr><th>Title</th><th>Authors</th><th>Versions</th><th>Takes</th></tr>
+  {% for s in songs %}
+  <tr><td><a href="/songs/{{ s.id }}">{{ s.title }}</a></td><td>{{ s.authors or '' }}</td><td>{{ s.versions }}</td><td>{{ s.takes }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<div class="empty">No songs yet.</div>{% endif %}
+{% endblock %}
