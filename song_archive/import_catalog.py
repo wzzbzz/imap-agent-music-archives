@@ -51,7 +51,17 @@ PEOPLE = {
     "B. Kleiman": "Brad Kleiman", "J. Williams": "Jim Williams", "J. Braverman": "Joe Braverman",
     "J. Braverrman": "Joe Braverman", "G. Hillman": "Glenn Hillman", "S. McBride": "Scott McBride",
     "S. Morgan": "Sarah Morgan", "N. Magnani": "Nicole Magnani", "O’Brien family": "The O’Brien Family",
-    "R. Mund": "Ronnie Mund", "d-bowie": "D. Bowie",
+    "R. Mund": "Ronnie Mund", "d-bowie": "David Bowie", "D. Rane": "Dean Rane",
+    "L. Reed": "Lou Reed", "D. Bowie": "David Bowie", "D. Johansen": "David Johansen", "R. Quivers": "Robin Quivers",
+}
+# Who people are, from Jim (2026-12-08)
+PERSON_NOTES = {
+    "Glenn Hillman": "Writer of some songs; drummer on many takes",
+    "Scott McBride": "a.k.a. Clown Kong; performer, writer of some songs",
+    "Ricky": "Friend; erstwhile drummer in the band",
+    "Ronnie Mund": "Cast member of The Howard Stern Show",
+    "E. Villegas": "Musician from Vegas; wrote riffs, one of which became Tripwire",
+    "Dean Rane": "Rock n roller from NY",
 }
 # songs.json entries whose credit list is broken; fixed from songs-old.json
 CREDIT_FIX = {"interloper": [("Brad Kleiman", "lyrics"), ("Jim Williams", "music")]}
@@ -277,6 +287,8 @@ def main():
                                 WHERE date_written IS NULL AND song_id = (SELECT id FROM song WHERE slug = %s)""",
                             (d["name"], slug))
 
+        for name, note in PERSON_NOTES.items():
+            cur.execute("UPDATE person SET notes = %s WHERE name = %s", (note, name))
         print(stats)
         for t in ("song", "version", "person", "version_credit", "song_alt_title", "song_character",
                   "location", "song_location", "setting", "song_setting", "theme", "song_theme"):
