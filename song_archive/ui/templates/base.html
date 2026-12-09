@@ -14,15 +14,19 @@
   .muted { color: #888; }
   audio { height: 28px; max-width: 260px; }
   .tag { font-size: 12px; background: #eef; border-radius: 3px; padding: 0 .35rem; }
-  .ai { background: #fde8c8; } .character { background: #e2f3e2; } .group { background: #e6e0f5; }
+  .ai { background: #fde8c8; } .character { background: #e2f3e2; } .project { background: #e6e0f5; }
   pre.lyrics { white-space: pre-wrap; font-family: inherit; background: #fafafa; padding: .75rem; border-left: 3px solid #ddd; }
   section.version { border: 1px solid #e3e3e3; border-radius: 6px; padding: .5rem 1rem; margin: 1rem 0; }
   table.details th { width: 8rem; } ul.tree { margin: .25rem 0; } .cols { columns: 3; }
   .empty { padding: 2rem; text-align: center; color: #888; border: 1px dashed #ccc; border-radius: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; }
+  .card { display: flex; flex-direction: column; gap: .2rem; border: 1px solid #e3e3e3; border-radius: 6px; padding: .75rem 1rem; color: inherit; }
+  .card:hover { border-color: #1a5fb4; text-decoration: none; } .small { font-size: 13px; color: #666; }
+  input[type=search] { font: inherit; padding: .3rem .5rem; width: 18rem; }
 </style>
 </head>
 <body>
-<nav><strong>Song archive</strong><a href="/">Songs</a><a href="/people">People</a><a href="/releases">Releases</a><a href="/details">Themes &amp; places</a></nav>
+<nav><strong>Song archive</strong><a href="/me">Me</a><a href="/">Songs</a><a href="/projects">Projects</a><a href="/people">People</a><a href="/releases">Releases</a><a href="/details">Themes &amp; places</a></nav>
 {% block content %}{% endblock %}
 </body>
 </html>

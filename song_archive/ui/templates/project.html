@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+<h1>{{ project.name }} <span class="tag project">{{ project.kind }}</span></h1>
+{% if project.notes %}<p style="white-space: pre-line">{{ project.notes }}</p>{% endif %}
+<h2>People</h2>
+{% if people %}<table>{% for m in people %}<tr><td><a href="/people/{{ m.id }}">{{ m.name }}</a></td><td>{{ m.relation }}</td><td class="muted">{{ m.role or '' }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">No people yet.</p>{% endif %}
+<h2>Songs <span class="muted">{{ songs|length }}</span></h2>
+{% if songs %}<table>{% for s in songs %}<tr><td><a href="/songs/{{ s.id }}">{{ s.title }}</a></td><td class="muted">{{ s.takes }} take{{ '' if s.takes == 1 else 's' }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">No songs yet.</p>{% endif %}
+{% endblock %}

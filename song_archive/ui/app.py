@@ -57,7 +57,8 @@ def songs(request: Request, search: str = "", theme: int = 0, location: int = 0,
                (SELECT count(*) FROM version v WHERE v.song_id = s.id) AS versions,
                (SELECT count(*) FROM take t JOIN version v ON v.id = t.version_id WHERE v.song_id = s.id) AS takes,
                (SELECT string_agg(DISTINCT p.name, ', ') FROM version v
-                  JOIN version_credit vc ON vc.version_id = v.id JOIN person p ON p.id = vc.person_id
+                  JOIN version_credit vc ON vc.version_id = v.id
+                  JOIN person p ON p.id = vc.person_id
                  WHERE v.song_id = s.id) AS authors
           FROM song s
          WHERE {" AND ".join(where)}
@@ -70,14 +71,18 @@ def song(request: Request, song_id: int):
     s = one("SELECT * FROM song WHERE id = %s", song_id)
     versions = q("SELECT * FROM version WHERE song_id = %s ORDER BY id", song_id)
     for v in versions:
-        v["credits"] = q("""SELECT vc.role, vc.credit_as_written, p.id AS person_id, p.name, p.kind
-                              FROM version_credit vc JOIN person p ON p.id = vc.person_id
-                             WHERE vc.version_id = %s ORDER BY vc.position NULLS LAST, p.name""", v["id"])
+        v["credits"] = q("""SELECT vc.role, vc.credit_as_written, p.id AS person_id, pr.id AS project_id,
+                                     coalesce(p.name, pr.name) AS name, coalesce(p.kind, 'project') AS kind
+                              FROM version_credit vc LEFT JOIN person p ON p.id = vc.person_id
+                              LEFT JOIN project pr ON pr.id = vc.project_id
+                             WHERE vc.version_id = %s ORDER BY vc.position NULLS LAST, 4""", v["id"])
         v["takes"] = q("SELECT * FROM take WHERE version_id = %s ORDER BY recorded_on NULLS LAST, id", v["id"])
         for t in v["takes"]:
-            t["credits"] = q("""SELECT tc.role, p.id AS person_id, p.name, p.kind
-                                  FROM take_credit tc JOIN person p ON p.id = tc.person_id
-                                 WHERE tc.take_id = %s ORDER BY tc.position NULLS LAST, p.name""", t["id"])
+            t["credits"] = q("""SELECT tc.role, p.id AS person_id, pr.id AS project_id,
+                                         coalesce(p.name, pr.name) AS name, coalesce(p.kind, 'project') AS kind
+                                  FROM take_credit tc LEFT JOIN person p ON p.id = tc.person_id
+                                  LEFT JOIN project pr ON pr.id = tc.project_id
+                                 WHERE tc.take_id = %s ORDER BY tc.position NULLS LAST, 4""", t["id"])
             t["releases"] = q("""SELECT r.id, c.name AS collection, r.number, r.name, rt.position
                                    FROM release_track rt JOIN release r ON r.id = rt.release_id
                                    JOIN collection c ON c.id = r.collection_id
@@ -115,14 +120,62 @@ def person(request: Request, person_id: int):
                     JOIN take t ON t.id = tc.take_id JOIN version v ON v.id = t.version_id
                     JOIN song s ON s.id = v.song_id
                    WHERE tc.person_id = %s ORDER BY lower(s.title)""", person_id)
-    members = q("""SELECT p.id, p.name, g.role FROM group_member g JOIN person p ON p.id = g.member_id
-                    WHERE g.group_id = %s ORDER BY p.name""", person_id)
-    groups = q("""SELECT p.id, p.name, g.role FROM group_member g JOIN person p ON p.id = g.group_id
-                   WHERE g.member_id = %s ORDER BY p.name""", person_id)
+    projects = q("""SELECT pr.id, pr.name, m.relation, m.role FROM project_member m JOIN project pr ON pr.id = m.project_id
+                      WHERE m.person_id = %s ORDER BY pr.name""", person_id)
     appears = q("""SELECT s.id, s.title FROM song_character sc JOIN song s ON s.id = sc.song_id
                     WHERE sc.person_id = %s ORDER BY lower(s.title)""", person_id)
-    return page(request, "person.html", person=p, written=written, played=played, members=members, groups=groups,
+    return page(request, "person.html", person=p, written=written, played=played, projects=projects,
                 appears=appears)
+
+
+ME = int(os.environ.get("ME_PERSON_ID", "4"))   # no sign-in yet: the user screen defaults to this person
+
+
+@app.get("/me")
+def me(request: Request, person: int = 0):
+    pid = person or ME
+    p = one("SELECT * FROM person WHERE id = %s", pid)
+    bands = q("""SELECT pr.id, pr.name, pr.kind, string_agg(DISTINCT coalesce(m.role, m.relation), ', ') AS role,
+                        (SELECT string_agg(o.name, ', ' ORDER BY o.name) FROM project_member om JOIN person o ON o.id = om.person_id
+                          WHERE om.project_id = pr.id AND om.person_id <> %s) AS others,
+                        (SELECT count(*) FROM song_project sp WHERE sp.project_id = pr.id) AS songs
+                   FROM project_member m JOIN project pr ON pr.id = m.project_id
+                  WHERE m.person_id = %s GROUP BY pr.id ORDER BY pr.name""", pid, pid)
+    songs = q("""WITH mine AS (
+                     SELECT v.song_id, 'wrote' AS how, vc.role FROM version_credit vc JOIN version v ON v.id = vc.version_id WHERE vc.person_id = %s
+                     UNION SELECT v.song_id, 'played', tc.role FROM take_credit tc JOIN take t ON t.id = tc.take_id
+                            JOIN version v ON v.id = t.version_id WHERE tc.person_id = %s)
+                 SELECT s.id, s.title,
+                        string_agg(DISTINCT mine.how, ', ') AS how,
+                        string_agg(DISTINCT nullif(mine.role, 'author'), ', ') AS roles,
+                        (SELECT count(*) FROM version v WHERE v.song_id = s.id) AS versions,
+                        (SELECT count(*) FROM take t JOIN version v ON v.id = t.version_id WHERE v.song_id = s.id) AS takes,
+                        (SELECT t.id FROM take t JOIN version v ON v.id = t.version_id WHERE v.song_id = s.id AND t.audio_path IS NOT NULL
+                          ORDER BY t.recorded_on DESC NULLS LAST, t.id DESC LIMIT 1) AS latest_take,
+                        (SELECT max(t.recorded_on) FROM take t JOIN version v ON v.id = t.version_id WHERE v.song_id = s.id) AS last_recorded
+                   FROM mine JOIN song s ON s.id = mine.song_id
+                  GROUP BY s.id ORDER BY lower(s.title)""", pid, pid)
+    return page(request, "me.html", person=p, bands=bands, songs=songs)
+
+
+@app.get("/projects")
+def projects(request: Request):
+    rows = q("""SELECT pr.*, (SELECT count(*) FROM song_project sp WHERE sp.project_id = pr.id) AS songs,
+                       (SELECT count(*) FROM project_member m WHERE m.project_id = pr.id) AS people
+                  FROM project pr ORDER BY lower(pr.name)""")
+    return page(request, "projects.html", projects=rows)
+
+
+@app.get("/projects/{project_id}")
+def project(request: Request, project_id: int):
+    pr = one("SELECT * FROM project WHERE id = %s", project_id)
+    people = q("""SELECT p.id, p.name, m.relation, m.role FROM project_member m JOIN person p ON p.id = m.person_id
+                   WHERE m.project_id = %s ORDER BY m.relation, p.name""", project_id)
+    songs = q("""SELECT s.id, s.title,
+                        (SELECT count(*) FROM take t JOIN version v ON v.id = t.version_id WHERE v.song_id = s.id) AS takes
+                   FROM song_project sp JOIN song s ON s.id = sp.song_id
+                  WHERE sp.project_id = %s ORDER BY lower(s.title)""", project_id)
+    return page(request, "project.html", project=pr, people=people, songs=songs)
 
 
 def tree(table, link_table, fk):
@@ -196,8 +249,9 @@ def api_release(release_id: int):
     r["tracks"] = q("""SELECT rt.position, coalesce(rt.title_as_listed, s.title) AS title, rt.notes,
                               s.id AS song_id, s.title AS song_title, t.id AS take_id, t.duration_seconds,
                               t.recorded_on, '/audio/' || t.id AS audio_url,
-                              (SELECT string_agg(p.name, ', ' ORDER BY vc.position) FROM version_credit vc
-                                 JOIN person p ON p.id = vc.person_id WHERE vc.version_id = v.id) AS writers,
+                              (SELECT string_agg(coalesce(p.name, pr.name), ', ' ORDER BY vc.position) FROM version_credit vc
+                                 LEFT JOIN person p ON p.id = vc.person_id LEFT JOIN project pr ON pr.id = vc.project_id
+                                 WHERE vc.version_id = v.id) AS writers,
                               v.lyrics
                          FROM release_track rt JOIN take t ON t.id = rt.take_id
                          JOIN version v ON v.id = t.version_id JOIN song s ON s.id = v.song_id
