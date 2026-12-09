@@ -4,9 +4,11 @@ import os
 import psycopg
 from psycopg.rows import dict_row
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
 from fastapi.templating import Jinja2Templates
 
 DB = os.environ["DATABASE_URL"]
+ARCHIVE_ROOT = os.path.realpath(os.environ.get("ARCHIVE_ROOT", "/archive"))
 app = FastAPI(title="Song archive")
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
 
@@ -84,11 +86,11 @@ def song(request: Request, song_id: int):
         "alt_titles": q("SELECT title FROM song_alt_title WHERE song_id = %s ORDER BY title", song_id),
         "characters": q("""SELECT p.id, p.name FROM song_character sc JOIN person p ON p.id = sc.person_id
                             WHERE sc.song_id = %s ORDER BY p.name""", song_id),
-        "locations": q("""SELECT l.id, l.name, pl.name AS parent FROM song_location sl JOIN location l ON l.id = sl.location_id
+        "locations": q("""SELECT l.id, l.name, pl.id AS parent_id, pl.name AS parent FROM song_location sl JOIN location l ON l.id = sl.location_id
                            LEFT JOIN location pl ON pl.id = l.parent_id WHERE sl.song_id = %s ORDER BY l.name""", song_id),
         "settings": q("""SELECT st.id, st.name FROM song_setting ss JOIN setting st ON st.id = ss.setting_id
                           WHERE ss.song_id = %s ORDER BY st.name""", song_id),
-        "themes": q("""SELECT t.id, t.name, pt.name AS parent FROM song_theme st JOIN theme t ON t.id = st.theme_id
+        "themes": q("""SELECT t.id, t.name, pt.id AS parent_id, pt.name AS parent FROM song_theme st JOIN theme t ON t.id = st.theme_id
                         LEFT JOIN theme pt ON pt.id = t.parent_id WHERE st.song_id = %s ORDER BY t.name""", song_id),
     }
     return page(request, "song.html", song=s, versions=versions, **details)
@@ -162,3 +164,69 @@ def release(request: Request, release_id: int):
                     JOIN version v ON v.id = t.version_id JOIN song s ON s.id = v.song_id
                    WHERE rt.release_id = %s ORDER BY rt.position""", release_id)
     return page(request, "release.html", release=r, tracks=tracks)
+
+
+@app.get("/audio/{take_id}")
+def audio(take_id: int):
+    """A take's audio file, from the archive folder mounted read-only."""
+    row = one("SELECT audio_path FROM take WHERE id = %s", take_id)
+    if not row or not row["audio_path"]:
+        raise HTTPException(404)
+    path = os.path.realpath(os.path.join(ARCHIVE_ROOT, row["audio_path"]))
+    if not path.startswith(ARCHIVE_ROOT + os.sep) or not os.path.isfile(path):
+        raise HTTPException(404)
+    return FileResponse(path)
+
+
+# ---- JSON API (read-only) --------------------------------------------------------------------
+# The start of a song-server API on this database: releases with playable tracks, and songs.
+
+@app.get("/api/releases")
+def api_releases():
+    return q("""SELECT r.id, c.slug AS collection_slug, c.name AS collection, r.number, r.name, r.released_on,
+                       (SELECT count(*) FROM release_track rt WHERE rt.release_id = r.id) AS track_count
+                  FROM release r JOIN collection c ON c.id = r.collection_id
+                 ORDER BY c.name, r.number NULLS LAST, r.released_on""")
+
+
+@app.get("/api/releases/{release_id}")
+def api_release(release_id: int):
+    r = one("""SELECT r.id, c.slug AS collection_slug, c.name AS collection, r.number, r.name, r.released_on, r.notes
+                 FROM release r JOIN collection c ON c.id = r.collection_id WHERE r.id = %s""", release_id)
+    r["tracks"] = q("""SELECT rt.position, coalesce(rt.title_as_listed, s.title) AS title, rt.notes,
+                              s.id AS song_id, s.title AS song_title, t.id AS take_id, t.duration_seconds,
+                              t.recorded_on, '/audio/' || t.id AS audio_url,
+                              (SELECT string_agg(p.name, ', ' ORDER BY vc.position) FROM version_credit vc
+                                 JOIN person p ON p.id = vc.person_id WHERE vc.version_id = v.id) AS writers,
+                              v.lyrics
+                         FROM release_track rt JOIN take t ON t.id = rt.take_id
+                         JOIN version v ON v.id = t.version_id JOIN song s ON s.id = v.song_id
+                        WHERE rt.release_id = %s ORDER BY rt.position""", release_id)
+    return r
+
+
+@app.get("/api/songs/{song_id}")
+def api_song(song_id: int):
+    s = one("SELECT id, title, notes FROM song WHERE id = %s", song_id)
+    s["alt_titles"] = [a["title"] for a in q("SELECT title FROM song_alt_title WHERE song_id = %s ORDER BY title", song_id)]
+    s["versions"] = q("SELECT id, lyrics, credits_as_written, notes FROM version WHERE song_id = %s ORDER BY id", song_id)
+    for v in s["versions"]:
+        v["takes"] = q("""SELECT t.id, t.duration_seconds, t.recorded_on, t.notes, '/audio/' || t.id AS audio_url,
+                                 (SELECT json_agg(json_build_object('release_id', r.id, 'release', c.name || ' ' ||
+                                         coalesce(r.number::text, r.name), 'position', rt.position))
+                                    FROM release_track rt JOIN release r ON r.id = rt.release_id
+                                    JOIN collection c ON c.id = r.collection_id WHERE rt.take_id = t.id) AS releases
+                            FROM take t WHERE t.version_id = %s ORDER BY t.recorded_on NULLS LAST, t.id""", v["id"])
+    for k, sql in (("characters", "SELECT p.id, p.name FROM song_character x JOIN person p ON p.id = x.person_id WHERE x.song_id = %s"),
+                   ("locations", "SELECT l.id, l.name FROM song_location x JOIN location l ON l.id = x.location_id WHERE x.song_id = %s"),
+                   ("settings", "SELECT st.id, st.name FROM song_setting x JOIN setting st ON st.id = x.setting_id WHERE x.song_id = %s"),
+                   ("themes", "SELECT t.id, t.name FROM song_theme x JOIN theme t ON t.id = x.theme_id WHERE x.song_id = %s")):
+        s[k] = q(sql + " ORDER BY 2", song_id)
+    return s
+
+
+@app.get("/releases/{release_id}/play")
+def play(request: Request, release_id: int):
+    r = one("""SELECT r.id, c.name AS collection, r.number, r.name FROM release r
+                 JOIN collection c ON c.id = r.collection_id WHERE r.id = %s""", release_id)
+    return page(request, "play.html", release=r)

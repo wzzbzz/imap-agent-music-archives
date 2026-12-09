@@ -2,7 +2,7 @@
 {% block title %}{{ release.collection }} {{ release.number or release.name }}{% endblock %}
 {% block content %}
 <h1>{{ release.collection }} {{ release.number or release.name }}</h1>
-{% if release.released_on %}<p class="muted">{{ release.released_on }}</p>{% endif %}
+<p>{% if release.released_on %}<span class="muted">{{ release.released_on }}</span> · {% endif %}<a href="/releases/{{ release.id }}/play">▶ Play this release</a></p>
 <table>
   <tr><th>#</th><th>Song</th><th>Listed as</th><th>Take</th></tr>
   {% for t in tracks %}

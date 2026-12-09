@@ -187,3 +187,20 @@ CREATE INDEX ON song_setting (setting_id);
 CREATE INDEX ON song_theme (theme_id);
 CREATE INDEX ON location (parent_id);
 CREATE INDEX ON theme (parent_id);
+
+-- Work still to do on the archive: open questions, unloaded material, cleanups.
+-- Worked through later in the edit UI; status moves open -> done / wontfix.
+CREATE TABLE backlog (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    kind        text NOT NULL,            -- question | stray | cleanup | todo
+    title       text NOT NULL,
+    details     text,
+    data        jsonb,                    -- source facts (files, dates, senders, email ids)
+    song_id     bigint REFERENCES song(id) ON DELETE SET NULL,
+    status      text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'wontfix')),
+    resolution  text,
+    source_ref  text UNIQUE,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    resolved_at timestamptz
+);
+CREATE INDEX backlog_status_kind_idx ON backlog (status, kind);

@@ -4,7 +4,7 @@
 <table>
   <tr><th>Collection</th><th>Release</th><th>Date</th><th>Tracks</th></tr>
   {% for r in releases %}
-  <tr><td>{{ r.collection }}</td><td><a href="/releases/{{ r.id }}">{{ r.number or r.name }}</a></td><td>{{ r.released_on or '' }}</td><td>{{ r.tracks }}</td></tr>
+  <tr><td>{{ r.collection }}</td><td><a href="/releases/{{ r.id }}">{{ r.number or r.name }}</a></td><td>{{ r.released_on or '' }}</td><td>{{ r.tracks }} <a href="/releases/{{ r.id }}/play" title="Play">▶</a></td></tr>
   {% endfor %}
 </table>
 {% else %}<div class="empty">No releases yet.</div>{% endif %}

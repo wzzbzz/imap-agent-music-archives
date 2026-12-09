@@ -22,6 +22,9 @@ services:
     build: ./ui
     environment:
       DATABASE_URL: postgresql://archive_reader:${ARCHIVE_READER_PASSWORD:-reader}@db:5432/song_archive
+      ARCHIVE_ROOT: /archive
+    volumes:
+      - ../archives:/archive/archives:ro   # audio files, played on song pages
     ports:
       - "127.0.0.1:8090:8000"
     depends_on:

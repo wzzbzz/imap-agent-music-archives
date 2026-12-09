@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}▶ {{ release.collection }} {{ release.number or release.name }}{% endblock %}
+{% block content %}
+<style>
+  .player { position: sticky; top: 0; background: #fff; padding: .5rem 0 .75rem; border-bottom: 1px solid #ddd; z-index: 1; }
+  .player audio { width: 100%; max-width: none; height: 36px; }
+  .now { font-size: 1.2rem; font-weight: 600; } .controls button { font-size: 1rem; margin-right: .25rem; }
+  #tracks tr { cursor: pointer; } #tracks tr.current { background: #eef4ff; font-weight: 600; } #tracks tr:hover { background: #f6f6f6; }
+  .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; } @media (max-width: 760px) { .cols2 { display: block; } }
+</style>
+<h1><a href="/releases/{{ release.id }}">{{ release.collection }} {{ release.number or release.name }}</a></h1>
+<div class="player">
+  <div class="now" id="now">Loading…</div>
+  <div class="muted" id="meta"></div>
+  <audio id="audio" controls preload="none"></audio>
+  <div class="controls"><button id="prev">⏮ Prev</button><button id="next">Next ⏭</button>
+    <label class="muted"><input type="checkbox" id="auto" checked> play through</label></div>
+</div>
+<div class="cols2">
+  <table id="tracks"></table>
+  <div><h3>Lyrics</h3><pre class="lyrics" id="lyrics"><span class="muted">—</span></pre></div>
+</div>
+<script>
+(async function () {
+  const data = await (await fetch("/api/releases/{{ release.id }}")).json();
+  const tracks = data.tracks, audio = document.getElementById("audio"), table = document.getElementById("tracks");
+  const fmt = s => s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "";
+  const esc = s => (s || "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  table.innerHTML = tracks.map((t, i) =>
+    `<tr data-i="${i}"><td>${t.position}</td><td>${esc(t.title)}</td><td class="muted">${fmt(t.duration_seconds)}</td></tr>`).join("");
+  let cur = -1;
+  function load(i, play) {
+    if (i < 0 || i >= tracks.length) return;
+    cur = i; const t = tracks[i];
+    audio.src = t.audio_url;
+    document.getElementById("now").innerHTML = `${t.position}. <a href="/songs/${t.song_id}">${esc(t.title)}</a>`;
+    document.getElementById("meta").textContent = [t.writers, t.recorded_on && "recorded " + t.recorded_on, t.notes].filter(Boolean).join(" · ");
+    document.getElementById("lyrics").textContent = t.lyrics || "No lyrics yet.";
+    table.querySelectorAll("tr").forEach(r => r.classList.toggle("current", +r.dataset.i === i));
+    history.replaceState(null, "", "?track=" + t.position);
+    if (play) audio.play();
+  }
+  table.addEventListener("click", e => { const r = e.target.closest("tr"); if (r) load(+r.dataset.i, true); });
+  document.getElementById("prev").onclick = () => load(cur - 1, true);
+  document.getElementById("next").onclick = () => load(cur + 1, true);
+  audio.addEventListener("ended", () => { if (document.getElementById("auto").checked) load(cur + 1, true); });
+  const want = +new URLSearchParams(location.search).get("track");
+  load(Math.max(0, tracks.findIndex(t => t.position === want)), false);
+})();
+</script>
+{% endblock %}

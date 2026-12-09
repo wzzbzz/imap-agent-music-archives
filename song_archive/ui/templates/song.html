@@ -4,7 +4,7 @@
 {% block content %}
 <h1>{{ song.title }}</h1>
 {% if song.notes %}<p>{{ song.notes }}</p>{% endif %}
-{% macro chips(items, key) %}{% for x in items %}<a class="tag" href="/?{{ key }}={{ x.id }}">{% if x.parent %}{{ x.parent }} › {% endif %}{{ x.name }}</a> {% endfor %}{% endmacro %}
+{% macro chips(items, key) %}{% for x in items %}<span class="tag">{% if x.parent %}<a href="/?{{ key }}={{ x.parent_id }}">{{ x.parent }}</a> › {% endif %}<a href="/?{{ key }}={{ x.id }}">{{ x.name }}</a></span> {% endfor %}{% endmacro %}
 <table class="details">
   {% if alt_titles %}<tr><th>Also titled</th><td>{% for a in alt_titles %}{{ a.title }}{% if not loop.last %}; {% endif %}{% endfor %}</td></tr>{% endif %}
   {% if characters %}<tr><th>Characters</th><td>{% for c in characters %}<a class="tag character" href="/people/{{ c.id }}">{{ c.name }}</a> {% endfor %}</td></tr>{% endif %}
@@ -26,7 +26,7 @@
   <table>
     <tr><th>#</th><th>Kind</th><th>Length</th><th>Audio</th><th>Credits</th><th>Released on</th></tr>
     {% for t in v.takes %}
-    <tr><td>{{ t.id }}</td><td>{{ t.kind or '' }}</td><td>{% if t.duration_seconds %}{{ (t.duration_seconds // 60)|int }}:{{ '%02d'|format((t.duration_seconds % 60)|int) }}{% endif %}</td><td class="muted">{{ (t.audio_path or '').split('/')[-1] }}{% if t.notes %}<br>{{ t.notes }}{% endif %}</td>
+    <tr><td>{{ t.id }}</td><td>{{ t.kind or '' }}</td><td>{% if t.duration_seconds %}{{ (t.duration_seconds // 60)|int }}:{{ '%02d'|format((t.duration_seconds % 60)|int) }}{% endif %}</td><td class="muted">{% if t.audio_path %}<audio controls preload="none" src="/audio/{{ t.id }}"></audio><br>{% endif %}{{ (t.audio_path or '').split('/')[-1] }}{% if t.notes %}<br>{{ t.notes }}{% endif %}</td>
       <td>{% for c in t.credits %}{{ person(c) }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
       <td>{% for r in t.releases %}<a href="/releases/{{ r.id }}">{{ r.collection }} {{ r.number or r.name }}</a> #{{ r.position }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>
     {% endfor %}
