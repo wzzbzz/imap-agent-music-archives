@@ -212,7 +212,8 @@ def releases(request: Request):
 def release(request: Request, release_id: int):
     r = one("""SELECT r.*, c.name AS collection FROM release r
                  JOIN collection c ON c.id = r.collection_id WHERE r.id = %s""", release_id)
-    tracks = q("""SELECT rt.position, rt.title_as_listed, s.id AS song_id, s.title, t.kind
+    tracks = q("""SELECT rt.position, rt.title_as_listed, s.id AS song_id, s.title, t.kind, t.id AS take_id,
+                         t.duration_seconds::float AS duration, t.audio_path IS NOT NULL AS playable
                     FROM release_track rt JOIN take t ON t.id = rt.take_id
                     JOIN version v ON v.id = t.version_id JOIN song s ON s.id = v.song_id
                    WHERE rt.release_id = %s ORDER BY rt.position""", release_id)

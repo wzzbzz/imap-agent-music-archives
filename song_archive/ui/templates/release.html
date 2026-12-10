@@ -1,12 +1,43 @@
 {% extends "base.html" %}
 {% block title %}{{ release.collection }} {{ release.number or release.name }}{% endblock %}
 {% block content %}
-<h1>{{ release.collection }} {{ release.number or release.name }}</h1>
-<p>{% if release.released_on %}<span class="muted">{{ release.released_on }}</span> · {% endif %}<a href="/releases/{{ release.id }}/play">▶ Play this release</a></p>
-<table>
-  <tr><th>#</th><th>Song</th><th>Listed as</th><th>Take</th></tr>
+<style>
+  .rhead { display: flex; gap: 1.25rem; align-items: flex-end; margin-bottom: 1rem; }
+  .rhead img { width: 160px; height: 160px; object-fit: cover; border-radius: 6px; background: #1d1b18; }
+  .playall { font: inherit; padding: .45rem 1.1rem; border-radius: 6px; border: 1px solid #1a5fb4; background: #1a5fb4; color: #fff; cursor: pointer; }
+  .pt { font: inherit; border: none; background: none; color: #1a5fb4; cursor: pointer; padding: 0 .25rem; }
+  tr.now td { background: #f3f7fd; font-weight: 600; }
+</style>
+<div class="rhead">
+  {% if tracks %}<img src="/art/take/{{ tracks[0].take_id }}" alt="">{% endif %}
+  <div>
+    <h1 style="margin:0">{{ release.collection }} {{ release.number or release.name }}</h1>
+    <p class="muted" style="margin:.25rem 0 .75rem">{% if release.released_on %}{{ release.released_on }} · {% endif %}{{ tracks|length }} tracks{% set total = tracks|sum(attribute='duration') %}{% if total %} · {{ (total // 60)|int }} min{% endif %}</p>
+    <button class="playall" id="playall">▶ Play this release</button>
+    <a class="muted" style="margin-left:.75rem" href="/releases/{{ release.id }}/play">Lyrics view</a>
+  </div>
+</div>
+<table id="tracks">
+  <tr><th></th><th>#</th><th>Song</th><th>Listed as</th><th>Length</th></tr>
   {% for t in tracks %}
-  <tr><td>{{ t.position }}</td><td><a href="/songs/{{ t.song_id }}">{{ t.title }}</a></td><td>{{ t.title_as_listed or '' }}</td><td>{{ t.kind or '' }}</td></tr>
+  <tr data-pos="{{ loop.index0 }}">
+    <td>{% if t.playable %}<button class="pt" data-pos="{{ loop.index0 }}" title="Play from here">▶</button>{% endif %}</td>
+    <td>{{ t.position }}</td><td><a href="/songs/{{ t.song_id }}">{{ t.title }}</a></td><td>{{ t.title_as_listed or '' }}</td>
+    <td class="muted">{% if t.duration %}{{ (t.duration // 60)|int }}:{{ '%02d' % ((t.duration % 60)|round|int % 60) }}{% endif %}</td>
+  </tr>
   {% endfor %}
 </table>
+<script>
+const boot = () => {
+  const id = {{ release.id }};
+  document.getElementById('playall').onclick = () => Radio.playRelease(id, 0);
+  document.querySelectorAll('.pt').forEach(b => b.onclick = () => Radio.playRelease(id, +b.dataset.pos));
+  const mark = () => document.querySelectorAll('#tracks tr[data-pos]').forEach(r =>
+    r.classList.toggle('now', Radio.queue && Radio.queue.id === id && Radio.queue.i === +r.dataset.pos));
+  mark();
+  document.removeEventListener('radio:state', window._releaseMark);
+  window._releaseMark = mark; document.addEventListener('radio:state', mark);
+};
+window.Radio ? boot() : document.addEventListener('DOMContentLoaded', boot);
+</script>
 {% endblock %}

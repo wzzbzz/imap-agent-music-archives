@@ -49,6 +49,8 @@
   #tray .art { width: 200px; height: 200px; object-fit: cover; border-radius: 6px; background: #1d1b18; flex: none; }
   #tray .title { font-size: 22px; font-weight: 600; margin: .2rem 0 0; }
   #tray .times { display: flex; justify-content: space-between; font-size: 12px; color: #888; margin-top: .5rem; }
+  #tray.queue .bigbar { cursor: pointer; }
+  #tray .live.rel { background: #2e7d32; }
   #tray .bigbar { height: 6px; background: #eee; border-radius: 3px; overflow: hidden; margin-top: .75rem; }
   #tray .bigbar div { height: 100%; width: 0; background: #1a5fb4; }
   #tray .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem; }
@@ -82,7 +84,9 @@
     <div class="what"><div class="t"><span class="live off" id="r-live">OFF AIR</span><span id="r-ttl">Radio</span></div>
       <div class="s" id="r-sub">&nbsp;</div></div>
     <select id="r-select" aria-label="Channel"></select>
+    <button class="more" id="r-prev" hidden aria-label="Previous track">⏮</button>
     <button class="go" id="r-go">Tune in</button>
+    <button class="more" id="r-next-btn" hidden aria-label="Next track">⏭</button>
     <button class="more" id="r-more" aria-label="Expand player">▲</button>
   </div></div>
   <audio id="r-audio" preload="auto"></audio>
@@ -93,6 +97,7 @@
 window.Radio = (() => {
   const $ = id => document.getElementById(id), audio = $('r-audio'), tray = $('tray');
   let slug = localStorage.getItem('radio.channel') || '', state = null, fetchedAt = 0, playing = false, channels = [];
+  let queue = null;   // when set, the tray plays a release on demand instead of a live channel
   const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const day = d => d ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'}) : '';
   const esc = s => (s || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -101,14 +106,14 @@ window.Radio = (() => {
   const liveOffset = () => state.now.offset + (performance.now() - fetchedAt) / 1000;
 
   async function fetchNow() {
-    if (!slug) return;
+    if (!slug || queue) return;
     state = await (await fetch(`/api/channels/${slug}/now`)).json(); fetchedAt = performance.now();
     render();
   }
   function render() {
     const n = state.now, chan = `${state.channel.name} · ${state.channel.program || ''}`;
     $('r-ttl').textContent = n.title;
-    $('r-sub').innerHTML = esc(chan) + (n.released_in ? ' · ' + rel(n) : '');
+    $('r-sub').innerHTML = queue ? 'Playing ' + rel(n) + (n.writers ? ' · ' + esc(n.writers) : '') : esc(chan) + (n.released_in ? ' · ' + rel(n) : '');
     $('r-chan').textContent = chan;
     $('r-title').innerHTML = `<a href="/songs/${n.song_id}">${esc(n.title)}</a>`;
     $('r-writers').textContent = n.writers || '';
@@ -120,6 +125,7 @@ window.Radio = (() => {
     document.dispatchEvent(new CustomEvent('radio:state', {detail: {slug, state, playing}}));
   }
   async function tune() {
+    leaveQueue();
     await fetchNow();
     playing = true; $('r-go').textContent = 'Stop'; $('r-go').classList.add('on');
     $('r-live').textContent = 'LIVE'; $('r-live').classList.remove('off');
@@ -127,17 +133,61 @@ window.Radio = (() => {
     audio.addEventListener('loadedmetadata', () => { audio.currentTime = liveOffset(); audio.play(); }, {once: true});
   }
   function stop() {
+    if (queue) { leaveQueue(); playing = false; audio.pause(); audio.removeAttribute('src'); $('r-go').textContent = 'Tune in'; $('r-go').classList.remove('on'); $('r-live').textContent = 'OFF AIR'; fetchNow(); return; }
     playing = false; audio.pause(); audio.removeAttribute('src');
     $('r-go').textContent = 'Tune in'; $('r-go').classList.remove('on');
     $('r-live').textContent = 'OFF AIR'; $('r-live').classList.add('off');
     if (state) render();
   }
-  function select(s) { slug = s; localStorage.setItem('radio.channel', s); playing ? tune() : fetchNow(); }
+  function select(s) { slug = s; localStorage.setItem('radio.channel', s); const was = playing || queue; leaveQueue(); was ? tune() : fetchNow(); }
+
+  // ---- On-demand: play a release from a track, with pause, seek, previous and next. ----
+  const asItem = (t, q) => ({title: t.title, song_id: t.song_id, take_id: t.take_id, duration: t.duration_seconds || 0,
+                             writers: t.writers, image_url: `/art/take/${t.take_id}`, released_on: q.released_on,
+                             released_in: q.name, release_id: q.id, audio_url: t.audio_url});
+  async function playRelease(id, i = 0) {
+    if (!queue || queue.id !== id) {
+      const r = await (await fetch(`/api/releases/${id}`)).json();
+      queue = {id, name: `${r.collection} ${r.number ?? r.name ?? ''}`.trim(), released_on: r.released_on, tracks: r.tracks, i};
+    }
+    queue.i = i; playQueue();
+  }
+  function playQueue() {
+    const q = queue, items = q.tracks.map(t => asItem(t, q));
+    state = {channel: {name: 'Release', program: q.name}, now: {...items[q.i], offset: 0},
+             next: items.slice(q.i + 1, q.i + 6), previous: items.slice(Math.max(0, q.i - 3), q.i).reverse()};
+    playing = true; tray.classList.add('queue');
+    $('r-live').textContent = `${q.i + 1}/${q.tracks.length}`; $('r-live').className = 'live rel';
+    $('r-go').textContent = 'Pause'; $('r-go').classList.add('on'); $('r-prev').hidden = $('r-next-btn').hidden = false;
+    audio.src = state.now.audio_url; audio.currentTime = 0; audio.play();
+    render();
+  }
+  function step(d) {
+    if (!queue) return;
+    const i = queue.i + d;
+    if (i < 0) { audio.currentTime = 0; return; }
+    if (i >= queue.tracks.length) { leaveQueue(); stop(); return; }
+    queue.i = i; playQueue();
+  }
+  function leaveQueue() {
+    if (!queue) return;
+    queue = null; tray.classList.remove('queue'); $('r-prev').hidden = $('r-next-btn').hidden = true;
+    $('r-live').className = 'live off';
+  }
   function open(on = true) { tray.classList.toggle('open', on); $('r-more').textContent = on ? '▼' : '▲'; }
 
-  audio.addEventListener('ended', () => playing && tune());
-  audio.addEventListener('error', () => playing && setTimeout(tune, Math.max(1000, (state.now.remaining - (performance.now() - fetchedAt) / 1000) * 1000)));
-  $('r-go').onclick = () => playing ? stop() : tune();
+  audio.addEventListener('ended', () => queue ? step(1) : playing && tune());
+  audio.addEventListener('error', () => queue ? step(1) : playing && setTimeout(tune, Math.max(1000, (state.now.remaining - (performance.now() - fetchedAt) / 1000) * 1000)));
+  $('r-go').onclick = () => {
+    if (queue) { if (audio.paused) { audio.play(); $('r-go').textContent = 'Pause'; } else { audio.pause(); $('r-go').textContent = 'Play'; } return; }
+    playing ? stop() : tune();
+  };
+  $('r-prev').onclick = () => step(audio.currentTime > 3 ? 0 : -1);
+  $('r-next-btn').onclick = () => step(1);
+  document.querySelector('#tray .bigbar').onclick = e => {
+    if (!queue || !audio.duration) return;
+    const b = e.currentTarget.getBoundingClientRect(); audio.currentTime = audio.duration * (e.clientX - b.left) / b.width;
+  };
   $('r-more').onclick = () => open(!tray.classList.contains('open'));
   $('r-select').onchange = e => select(e.target.value);
   $('r-vol').oninput = e => audio.volume = e.target.value; audio.volume = $('r-vol').value;
@@ -145,17 +195,17 @@ window.Radio = (() => {
   // Progress, from the live clock (no seeking: it's radio).
   setInterval(() => {
     if (!state) return;
-    const at = playing && !audio.paused ? audio.currentTime : liveOffset(), pct = Math.min(100, 100 * at / state.now.duration) + '%';
+    const at = queue || (playing && !audio.paused) ? audio.currentTime : liveOffset(), pct = Math.min(100, 100 * at / state.now.duration) + '%';
     $('r-prog').style.width = pct; $('r-bigprog').style.width = pct;
     $('r-elapsed').textContent = fmt(at); $('r-left').textContent = '-' + fmt(state.now.duration - at);
-    if (!playing && at >= state.now.duration) fetchNow();
+    if (!queue && !playing && at >= state.now.duration) fetchNow();
   }, 500);
 
   // Every 20 s: refresh the channel list and stay in step with the live clock.
   async function poll() {
     channels = await (await fetch('/api/channels')).json();
     document.dispatchEvent(new CustomEvent('radio:channels', {detail: channels}));
-    if (!playing) return;
+    if (!playing || queue) return;
     const before = state.now.take_id; await fetchNow();
     if (state.now.take_id !== before || Math.abs(audio.currentTime - liveOffset()) > 4) tune();
   }
@@ -168,7 +218,8 @@ window.Radio = (() => {
     fetchNow();
     document.dispatchEvent(new CustomEvent('radio:channels', {detail: channels}));
   });
-  return {select, tune, stop, open, get slug() { return slug; }, get channels() { return channels; }};
+  return {select, tune, stop, open, playRelease, get slug() { return slug; }, get channels() { return channels; },
+          get queue() { return queue && {id: queue.id, i: queue.i}; }};
 })();
 
 // ---- Keep the radio playing between pages: load pages into <main> instead of reloading. ----
