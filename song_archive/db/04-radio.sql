@@ -26,9 +26,9 @@ CREATE INDEX ON channel_item (take_id);
 
 -- Two starting channels.
 INSERT INTO channel (slug, name, description, position, project_id) VALUES
-  ('brads-2026', 'Brad''s 2026', 'Every song Brad Kleiman first emailed in 2026, in the order sent.', 1,
+  ('brads-2026', 'Brad''s 2026', 'Every song Brad Kleiman first emailed in 2026, in the order sent.', 2,
    (SELECT id FROM project WHERE slug = 'jackie-puppet')),
-  ('sonic-twist', 'The Sonic Twist', 'Every issue of The Sonic Twist, first to latest.', 2,
+  ('sonic-twist', 'The Sonic Twist', 'Every issue of The Sonic Twist, first to latest.', 1,
    (SELECT id FROM project WHERE slug = 'jackie-puppet'));
 
 INSERT INTO channel_item (channel_id, position, take_id)
