@@ -18,11 +18,16 @@ here=$(cd "$(dirname "$0")" && pwd)
 site="$here/static_site"
 [ -f "$site/index.html" ] || { echo "No $site: run python3 export_static.py first" >&2; exit 1; }
 dry=${DRY_RUN:+--dry-run}
+stamp=$(date +%Y-%m-%d_%H%M%S)
 # One SSH connection for all the steps below, so a password (if the server asks for one) is typed once.
 key=$HOME/.ssh/jackiepuppet_deploy; [ -f "$key" ] && keyopt="-i $key" || keyopt=""
 export RSYNC_RSH="ssh $keyopt -o ControlMaster=auto -o ControlPath=$HOME/.ssh/cm-%r@%h:%p -o ControlPersist=120"
-stamp=$(date +%Y-%m-%d_%H%M%S)
 [ -n "$dry" ] && echo "(dry run: nothing is sent)"
+
+# Log in once up front (key or password); every step below reuses this connection. Stop here if it fails.
+case "$RADIO" in *:*) server=${RADIO%%:*}
+  $RSYNC_RSH -o ControlPersist=600 -fN "$server" || { echo "Could not log in to $server. Nothing was sent." >&2; exit 1; } ;;
+esac
 
 # sync LABEL rsync-args...: quiet = one summary line from --stats; verbose = rsync's own file list.
 sync() {
@@ -32,7 +37,8 @@ sync() {
     rsync -avz $dry "$@"
   else
     printf '%-34s' "$label"
-    rsync -az $dry --stats "$@" | awk -F': ' '
+    out=$(rsync -az $dry --stats "$@") || { echo "  FAILED. Stopping; nothing after this was sent." >&2; exit 1; }
+    printf '%s\n' "$out" | awk -F': ' '
       /^Number of files transferred/ {n=$2}
       /^Total transferred file size/ {split($2, a, " "); b=a[1]}
       END {printf "%5d files sent, %.1f MB\n", n, b/1e6}'
