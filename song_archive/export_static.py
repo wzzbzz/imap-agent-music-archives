@@ -55,6 +55,9 @@ files["index.html"] = text("/radio")
 songs_html = text("/")
 files["songs/index.html"] = songs_html
 files["releases/index.html"] = text("/releases")
+files["collections/index.html"] = text("/collections")
+for slug in sorted(set(re.findall(r'href="/collections/([a-z0-9_]+)"', files["collections/index.html"]))):
+    files[f"collections/{slug}/index.html"] = text(f"/collections/{slug}")
 
 channels = [c["channel"]["slug"] for c in json.loads(text("/api/channels"))]
 files["data/channels.json"] = json.dumps(channels)
@@ -96,6 +99,8 @@ art_dir = os.path.join(args.out, "art")
 if os.path.isdir(args.out):
     shutil.rmtree(args.out)
 os.makedirs(art_dir)
+with open(os.path.join(art_dir, "default.svg"), "wb") as f:   # for pages that show the default card directly
+    f.write(get("/art/default")[0])
 art = {}
 by_hash = {}
 takes_with_art = sorted({int(i) for body in files.values() for i in re.findall(r"/art/take/(\d+)", body)})
@@ -127,6 +132,8 @@ def rewrite(body):
     body = re.sub(r"/audio/(\d+)", audio_url, body)
     body = re.sub(r"/art/take/(\d+)", lambda m: art.get(int(m.group(1)), ""), body)
     body = re.sub(r'href="/(songs|releases)/(\d+)"', lambda m: f'href="{BASE}/{m.group(1)}/{m.group(2)}/"', body)
+    body = re.sub(r'href="/collections(/[a-z0-9_]+)?"', lambda m: f'href="{BASE}/collections{m.group(1) or ""}/"', body)
+    body = body.replace('src="/art/default"', f'src="{BASE}/art/default.svg"')
     return body
 
 

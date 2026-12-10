@@ -19,7 +19,7 @@
 <div class="rhead">
   {% if tracks %}<img src="/art/take/{{ tracks[0].take_id }}" alt="">{% endif %}
   <div>
-    <h1 style="margin:0">{{ release.collection }} {{ release.number or release.name }}</h1>
+    <h1 style="margin:0"><a href="/collections/{{ release.collection_slug }}" style="color:inherit">{{ release.collection }}</a> {{ release.number or release.name }}</h1>
     <p class="muted" style="margin:.25rem 0 .75rem">{% if release.released_on %}{{ release.released_on }} · {% endif %}{{ tracks|length }} tracks{% set total = tracks|sum(attribute='duration') %}{% if total %} · {{ (total // 60)|int }} min{% endif %}</p>
     <button class="playall" id="playall">▶ Play this release</button>
     <span class="muted" style="margin-left:.5rem"><a href="#" id="all">all</a> · <a href="#" id="none">none</a></span>

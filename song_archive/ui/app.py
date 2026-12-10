@@ -225,16 +225,48 @@ def details(request: Request):
 
 @app.get("/releases")
 def releases(request: Request):
-    rows = q("""SELECT r.*, c.name AS collection,
+    rows = q("""SELECT r.*, c.name AS collection, c.slug AS collection_slug,
                        (SELECT count(*) FROM release_track rt WHERE rt.release_id = r.id) AS tracks
                   FROM release r JOIN collection c ON c.id = r.collection_id
                  ORDER BY c.name, r.number NULLS LAST, r.released_on""")
     return page(request, "releases.html", releases=rows)
 
 
+COLLECTION_ISSUES = """
+    SELECT r.id, r.number, r.name, r.released_on, n.tracks, n.minutes, n.playable, art.take_id AS art_take, n.titles
+      FROM release r
+      JOIN LATERAL (SELECT count(*) AS tracks, round(sum(t.duration_seconds) / 60)::int AS minutes,
+                           count(t.audio_path) AS playable,
+                           (array_agg(s.title ORDER BY rt.position))[1:4] AS titles
+                      FROM release_track rt JOIN take t ON t.id = rt.take_id
+                      JOIN version v ON v.id = t.version_id JOIN song s ON s.id = v.song_id
+                     WHERE rt.release_id = r.id) n ON true
+      LEFT JOIN LATERAL (SELECT rt.take_id FROM release_track rt WHERE rt.release_id = r.id
+                          ORDER BY rt.position LIMIT 1) art ON true
+     WHERE r.collection_id = %s
+     ORDER BY r.number DESC NULLS LAST, r.released_on DESC NULLS LAST"""
+
+
+@app.get("/collections")
+def collections(request: Request):
+    rows = q("""SELECT c.slug, c.name, count(r.id) AS issues, max(r.number) AS latest_number,
+                       min(r.released_on) AS first_on, max(r.released_on) AS last_on,
+                       (SELECT rt.take_id FROM release r2 JOIN release_track rt ON rt.release_id = r2.id
+                         WHERE r2.collection_id = c.id ORDER BY r2.number DESC NULLS LAST, r2.released_on DESC NULLS LAST, rt.position LIMIT 1) AS art_take
+                  FROM collection c JOIN release r ON r.collection_id = c.id
+                 GROUP BY c.id ORDER BY count(r.id) DESC, c.name""")
+    return page(request, "collections.html", collections=rows)
+
+
+@app.get("/collections/{slug}")
+def collection(request: Request, slug: str):
+    c = one("SELECT * FROM collection WHERE slug = %s", slug)
+    return page(request, "collection.html", collection=c, issues=q(COLLECTION_ISSUES, c["id"]))
+
+
 @app.get("/releases/{release_id}")
 def release(request: Request, release_id: int):
-    r = one("""SELECT r.*, c.name AS collection FROM release r
+    r = one("""SELECT r.*, c.name AS collection, c.slug AS collection_slug FROM release r
                  JOIN collection c ON c.id = r.collection_id WHERE r.id = %s""", release_id)
     tracks = q("""SELECT rt.position, rt.title_as_listed, s.id AS song_id, s.title, t.kind, t.id AS take_id,
                          t.duration_seconds::float AS duration, t.audio_path IS NOT NULL AS playable

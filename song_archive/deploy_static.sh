@@ -4,7 +4,7 @@
 #   ./deploy_static.sh [-v]
 #
 # RADIO is the server folder behind http://jackiepuppet.com/radio/. The site's own parts are replaced:
-# index.html, songs/, releases/, data/, art/. Everything else there (archives/, assets/, images/, share/,
+# index.html, songs/, releases/, collections/, data/, art/. Everything else there (archives/, assets/, images/, share/,
 # player.html, ...) is left alone. Any file this overwrites is first saved on the server under
 # _backup/<date-time>/, so the previous /radio/ page can be put back. MP3s go to archives/ and existing
 # files are never overwritten or deleted.
@@ -46,7 +46,7 @@ sync() {
 }
 
 sync "Front page (old one -> _backup/)" --backup --backup-dir="_backup/$stamp" "$site/index.html" "$RADIO/"
-for d in songs releases data art; do
+for d in songs releases collections data art; do
   sync "$d/" --delete --backup --backup-dir="../_backup/$stamp/$d" "$site/$d/" "$RADIO/$d/"
 done
 # On the server radio/archives is a symlink to the attached disk, and the server's rsync refuses to create new folders

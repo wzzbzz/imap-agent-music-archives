@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ collection.name }}{% endblock %}
+{% block content %}
+<style>
+  .chead { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; justify-content: space-between; margin-bottom: 1rem; }
+  .chead h1 { margin: 0; }
+  .sortby { font-size: .95rem; } .sortby button { font: inherit; border: 1px solid #ccc; background: #fff; padding: .25rem .7rem; cursor: pointer; }
+  .sortby button:first-child { border-radius: 6px 0 0 6px; } .sortby button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+  .sortby button.on { background: #1a5fb4; border-color: #1a5fb4; color: #fff; }
+  .issues { list-style: none; margin: 0; padding: 0; }
+  .issues li { display: flex; gap: 1rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid #eee; }
+  .issues li.now { background: #f3f7fd; }
+  .issues img { width: 84px; height: 84px; object-fit: cover; border-radius: 6px; background: #1d1b18; flex: none; }
+  .issues .num { font-size: 1.6rem; font-weight: 700; min-width: 3.2ch; text-align: right; color: #1d1b18; font-variant-numeric: tabular-nums; }
+  .issues .info { flex: 1; min-width: 0; }
+  .issues .ttl { font-weight: 600; } .issues .meta { font-size: .85rem; color: #666; }
+  .issues .songs { display: block; font-size: .9rem; color: #444; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 700px) {
+    .issues li { gap: .7rem; } .issues img { width: 60px; height: 60px; } .issues .num { font-size: 1.25rem; min-width: 2.6ch; }
+  }
+</style>
+<div class="chead">
+  <h1>{{ collection.name }}</h1>
+  {% if issues|length > 1 %}<span class="sortby">Order: <button data-o="new" class="on">Newest first</button><button data-o="old">Oldest first</button></span>{% endif %}
+</div>
+<p class="muted" style="margin-top:-.5rem">{{ issues|length }} {{ 'issue' if issues|length == 1 else 'issues' }} · {{ issues|sum(attribute='tracks') }} tracks{% if collection.notes %} · {{ collection.notes }}{% endif %}</p>
+<ol class="issues" id="issues">
+{% for r in issues %}
+  <li data-id="{{ r.id }}">
+    <span class="num">{% if r.number is not none %}#{{ r.number }}{% endif %}</span>
+    <a href="/releases/{{ r.id }}">{% if r.art_take %}<img src="/art/take/{{ r.art_take }}" alt="" loading="lazy">{% else %}<img src="/art/default" alt="">{% endif %}</a>
+    <span class="info">
+      <a class="ttl" href="/releases/{{ r.id }}">{{ collection.name }} {{ ('#' ~ r.number) if r.number is not none else r.name }}</a>{% if r.name and r.number is not none %} <span class="meta">· {{ r.name }}</span>{% endif %}<br>
+      <span class="meta">{% if r.released_on %}{{ r.released_on.strftime('%b %-d, %Y') }} · {% endif %}{{ r.tracks }} {{ 'track' if r.tracks == 1 else 'tracks' }}{% if r.minutes %} · {{ r.minutes }} min{% endif %}</span>
+      <span class="songs">{{ r.titles|join(' · ') }}{% if r.tracks > 4 %} …{% endif %}</span>
+    </span>
+    {% if r.playable %}<button class="pt" data-id="{{ r.id }}" title="Play this issue">▶</button>{% endif %}
+  </li>
+{% endfor %}
+</ol>
+<script>
+{ const boot = () => {
+    const list = document.getElementById('issues');
+    list.querySelectorAll('.pt').forEach(b => b.onclick = () => Radio.playRelease(+b.dataset.id));
+    document.querySelectorAll('.sortby button').forEach(b => b.onclick = () => {
+      if (b.classList.contains('on')) return;
+      document.querySelectorAll('.sortby button').forEach(x => x.classList.toggle('on', x === b));
+      [...list.children].reverse().forEach(li => list.appendChild(li));
+    });
+    const mark = () => { const id = Radio.queue && Radio.queue.id; list.querySelectorAll('li').forEach(li => li.classList.toggle('now', +li.dataset.id === id)); };
+    mark(); document.addEventListener('radio:state', mark);
+  };
+  window.Radio ? boot() : document.addEventListener('DOMContentLoaded', boot); }
+</script>
+{% endblock %}

@@ -4,7 +4,7 @@
 <table class="t-releases">
   <tr><th>Collection</th><th>Release</th><th>Date</th><th>Tracks</th></tr>
   {% for r in releases %}
-  <tr><td>{{ r.collection }}</td><td><a href="/releases/{{ r.id }}">{{ r.number or r.name }}</a></td><td>{{ r.released_on or '' }}</td><td style="white-space:nowrap">{{ r.tracks }} <button class="pt" data-id="{{ r.id }}" title="Play this release">▶</button></td></tr>
+  <tr><td><a href="/collections/{{ r.collection_slug }}">{{ r.collection }}</a></td><td><a href="/releases/{{ r.id }}">{{ r.number or r.name }}</a></td><td>{{ r.released_on or '' }}</td><td style="white-space:nowrap">{{ r.tracks }} <button class="pt" data-id="{{ r.id }}" title="Play this release">▶</button></td></tr>
   {% endfor %}
 </table>
 <script>

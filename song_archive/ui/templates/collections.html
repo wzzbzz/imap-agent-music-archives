@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Collections{% endblock %}
+{% block content %}
+<style>
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+  .cgrid a.card { display: flex; gap: .8rem; align-items: center; padding: .6rem; border: 1px solid #e3e3e3; border-radius: 10px; color: inherit; text-decoration: none; }
+  .cgrid a.card:hover { border-color: #1a5fb4; background: #f7faff; }
+  .cgrid img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; background: #1d1b18; flex: none; }
+  .cgrid .nm { font-weight: 600; } .cgrid .sub { font-size: .85rem; color: #666; }
+</style>
+<h1>Collections</h1>
+<div class="cgrid">
+{% for c in collections %}
+  <a class="card" href="/collections/{{ c.slug }}">
+    {% if c.art_take %}<img src="/art/take/{{ c.art_take }}" alt="" loading="lazy">{% else %}<img src="/art/default" alt="">{% endif %}
+    <span><span class="nm">{{ c.name }}</span><br>
+    <span class="sub">{{ c.issues }} {{ 'issue' if c.issues == 1 else 'issues' }}{% if c.latest_number and c.issues > 1 %} · latest #{{ c.latest_number }}{% endif %}{% if c.first_on %}<br>{{ c.first_on.year }}{% if c.last_on and c.last_on.year != c.first_on.year %}–{{ c.last_on.year }}{% endif %}{% endif %}</span></span>
+  </a>
+{% endfor %}
+</div>
+{% endblock %}

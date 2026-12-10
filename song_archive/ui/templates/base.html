@@ -152,8 +152,8 @@
 </style>
 </head>
 <body>
-{% if static %}<nav><strong>Jackie Puppet</strong><a href="{{ base }}/">Radio</a><a href="{{ base }}/songs/">Songs</a><a href="{{ base }}/releases/">Releases</a></nav>
-{% else %}<nav><strong>Song archive</strong><a href="/me">Me</a><a href="/radio">Radio</a><a href="/">Songs</a><a href="/projects">Projects</a><a href="/people">People</a><a href="/releases">Releases</a><a href="/details">Themes &amp; places</a></nav>{% endif %}
+{% if static %}<nav><strong>Jackie Puppet</strong><a href="{{ base }}/">Radio</a><a href="{{ base }}/songs/">Songs</a><a href="{{ base }}/collections/">Collections</a><a href="{{ base }}/releases/">Releases</a></nav>
+{% else %}<nav><strong>Song archive</strong><a href="/me">Me</a><a href="/radio">Radio</a><a href="/">Songs</a><a href="/projects">Projects</a><a href="/people">People</a><a href="/collections">Collections</a><a href="/releases">Releases</a><a href="/details">Themes &amp; places</a></nav>{% endif %}
 <div id="find"><input type="search" id="find-input" placeholder="Search songs: title or lyrics…" autocomplete="off" aria-label="Search songs"><ul id="find-results" hidden></ul></div>
 <main id="main">{% block content %}{% endblock %}</main>
 
