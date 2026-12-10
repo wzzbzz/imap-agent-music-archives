@@ -5,7 +5,7 @@
   .dial { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
   .chan { text-align: left; font: inherit; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: .75rem 1rem; cursor: pointer; }
   .chan:hover { border-color: #1a5fb4; } .chan.on { border: 2px solid #1a5fb4; background: #f3f7fd; }
-  .chan b { display: block; } .chan .np { font-size: 13px; color: #555; margin-top: .25rem; }
+  .chan b { display: block; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #888; } .chan .prog { font-weight: 600; } .chan .np { font-size: 13px; color: #555; margin-top: .25rem; }
   .deck { border: 1px solid #e3e3e3; border-radius: 8px; padding: 1rem 1.25rem; }
   .live { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #fff; background: #c01c28;
           border-radius: 3px; padding: 1px 6px; vertical-align: middle; }
@@ -27,7 +27,7 @@
 <h1>Radio</h1>
 <div class="dial">
 {% for c in channels %}
-  <button class="chan" data-slug="{{ c.slug }}"><b>{{ c.name }}</b><span class="muted">{{ c.tracks }} tracks</span>
+  <button class="chan" data-slug="{{ c.slug }}"><b>{{ c.name }}</b><span class="prog">{{ c.program or 'No program' }}</span> <span class="muted">· {{ c.tracks }} tracks</span>
     <div class="np" id="np-{{ c.slug }}">&nbsp;</div></button>
 {% endfor %}
 </div>
@@ -73,7 +73,7 @@ async function fetchNow() {
 
 function render() {
   document.querySelectorAll('.chan').forEach(b => b.classList.toggle('on', b.dataset.slug === slug));
-  $('chname').textContent = state.channel.name;
+  $('chname').textContent = state.channel.name + ' · ' + (state.channel.program || '');
   $('title').innerHTML = `<a href="/songs/${state.now.song_id}">${esc(state.now.title)}</a>`;
   $('writers').textContent = state.now.writers || '';
   $('released').textContent = state.now.released_on ? 'Released ' + day(state.now.released_on) + (state.now.released_in ? ' · ' + state.now.released_in : '') : '';

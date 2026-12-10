@@ -293,7 +293,8 @@ from datetime import datetime, timezone
 
 
 def channel_program(slug):
-    ch = one("SELECT id, slug, name, description, epoch FROM channel WHERE slug = %s", slug)
+    ch = one("""SELECT c.id, c.slug, c.name, c.epoch, c.program_id, p.slug AS program_slug, p.name AS program,
+                       p.description FROM channel c LEFT JOIN program p ON p.id = c.program_id WHERE c.slug = %s""", slug)
     items = q("""SELECT i.position, t.id AS take_id, t.duration_seconds::float AS duration,
                         coalesce(rt.title_as_listed, s.title) AS title, s.id AS song_id,
                         coalesce(rel.released_on, em.sent_on, t.recorded_on)::text AS released_on,
@@ -302,7 +303,7 @@ def channel_program(slug):
                         (SELECT string_agg(DISTINCT coalesce(p.name, pr.name), ', ') FROM version_credit vc
                            LEFT JOIN person p ON p.id = vc.person_id LEFT JOIN project pr ON pr.id = vc.project_id
                           WHERE vc.version_id = v.id) AS writers
-                   FROM channel_item i JOIN take t ON t.id = i.take_id
+                   FROM program_item i JOIN take t ON t.id = i.take_id
                    JOIN version v ON v.id = t.version_id JOIN song s ON s.id = v.song_id
                    LEFT JOIN LATERAL (SELECT title_as_listed FROM release_track WHERE take_id = t.id
                                        AND title_as_listed IS NOT NULL LIMIT 1) rt ON true
@@ -316,7 +317,7 @@ def channel_program(slug):
                    LEFT JOIN LATERAL (SELECT substring(x.notes FROM 'Sent (\d{4}-\d{2}-\d{2})')::date AS sent_on
                                         FROM release_track x WHERE x.take_id = t.id AND x.notes ~ 'Sent \d{4}-\d{2}-\d{2}'
                                        ORDER BY 1 LIMIT 1) em ON true
-                  WHERE i.channel_id = %s AND t.duration_seconds > 0 ORDER BY i.position""", list(COMPILATIONS), ch["id"])
+                  WHERE i.program_id = %s AND t.duration_seconds > 0 ORDER BY i.position""", list(COMPILATIONS), ch["program_id"])
     return ch, items
 
 
@@ -335,7 +336,7 @@ def on_air(slug, upcoming=5):
     track = lambda i: {k: items[i % len(items)][k] for k in ("position", "title", "writers", "song_id", "take_id", "duration", "released_on", "released_in")} \
         | {"audio_url": f"/audio/{items[i % len(items)]['take_id']}",
            "image_url": f"/art/take/{items[i % len(items)]['take_id']}"}
-    return {"channel": {k: ch[k] for k in ("slug", "name", "description")},
+    return {"channel": {k: ch[k] for k in ("slug", "name", "program_slug", "program", "description")},
             "server_time": now.isoformat(), "program_seconds": round(total), "tracks": len(items),
             "now": track(n) | {"offset": round(into - start, 2), "remaining": round(start + items[n]["duration"] - into, 2)},
             "next": [track(n + k) for k in range(1, upcoming + 1)],
@@ -409,7 +410,8 @@ def api_channel_now(slug: str):
 
 @app.get("/radio")
 def radio(request: Request):
-    chans = q("""SELECT c.slug, c.name, c.description, count(i.*) AS tracks
-                   FROM channel c LEFT JOIN channel_item i ON i.channel_id = c.id
-                  GROUP BY c.id ORDER BY c.position, c.name""")
+    chans = q("""SELECT c.slug, c.name, p.name AS program, p.description, count(i.*) AS tracks
+                   FROM channel c LEFT JOIN program p ON p.id = c.program_id
+                   LEFT JOIN program_item i ON i.program_id = p.id
+                  GROUP BY c.id, p.id ORDER BY c.position, c.name""")
     return page(request, "radio.html", channels=chans)
