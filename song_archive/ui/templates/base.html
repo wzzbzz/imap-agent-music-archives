@@ -184,6 +184,11 @@ window.Radio = (() => {
     if (queue) { if (audio.paused) { audio.play(); $('r-go').textContent = 'Pause'; } else { audio.pause(); $('r-go').textContent = 'Play'; } return; }
     playing ? stop() : tune();
   };
+  // Only one thing plays at a time: a take's player on a page pauses the tray, and the tray pauses page players.
+  document.addEventListener('play', e => {
+    if (e.target === audio) { document.querySelectorAll('main audio').forEach(x => x.pause()); return; }
+    if (queue) { audio.pause(); $('r-go').textContent = 'Play'; } else if (playing) stop();
+  }, true);
   $('r-prev').onclick = () => step(audio.currentTime > 3 ? 0 : -1);
   $('r-next-btn').onclick = () => step(1);
   document.querySelector('#tray .bigbar').onclick = e => {
