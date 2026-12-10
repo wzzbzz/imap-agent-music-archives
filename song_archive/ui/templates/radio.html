@@ -5,26 +5,12 @@
   .dial { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
   .chan { text-align: left; font: inherit; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: .75rem 1rem; cursor: pointer; }
   .chan:hover { border-color: #1a5fb4; } .chan.on { border: 2px solid #1a5fb4; background: #f3f7fd; }
-  .chan b { display: block; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #888; } .chan .prog { font-weight: 600; } .chan .np { font-size: 13px; color: #555; margin-top: .25rem; }
-  .deck { border: 1px solid #e3e3e3; border-radius: 8px; padding: 1rem 1.25rem; }
-  .live { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #fff; background: #c01c28;
-          border-radius: 3px; padding: 1px 6px; vertical-align: middle; }
-  .live.off { background: #aaa; }
-  .title { font-size: 22px; font-weight: 600; margin: .4rem 0 0; }
-  .bar { height: 6px; background: #eee; border-radius: 3px; margin: .75rem 0 .25rem; overflow: hidden; }
-  .bar div { height: 100%; background: #1a5fb4; width: 0; }
-  .times { display: flex; justify-content: space-between; font-size: 12px; color: #888; }
-  .controls { display: flex; gap: .75rem; align-items: center; margin-top: .75rem; }
-  .controls button { font: inherit; padding: .35rem 1rem; border-radius: 6px; border: 1px solid #1a5fb4; background: #1a5fb4; color: #fff; cursor: pointer; }
-  .controls button.stop { background: #fff; color: #1a5fb4; }
-  .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem; }
-  .top { display: flex; gap: 1.25rem; align-items: flex-start; } .top .info { flex: 1; min-width: 0; }
-  .art { width: 220px; height: 220px; object-fit: cover; border-radius: 6px; background: #1d1b18; flex: none; }
-  .lists li img { width: 28px; height: 28px; object-fit: cover; border-radius: 3px; vertical-align: middle; margin-right: .4rem; }
-  .lists ol { padding-left: 1.25rem; margin: .25rem 0; } .lists li { margin: .15rem 0; }
+  .chan b { display: block; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #888; }
+  .chan .prog { font-weight: 600; } .chan .np { font-size: 13px; color: #555; margin-top: .25rem; }
 </style>
 
 <h1>Radio</h1>
+<p class="muted">The player lives in the tray at the bottom of every page, so it keeps playing while you browse.</p>
 <div class="dial">
 {% for c in channels %}
   <button class="chan" data-slug="{{ c.slug }}"><b>{{ c.name }}</b><span class="prog">{{ c.program or 'No program' }}</span> <span class="muted">· {{ c.tracks }} tracks</span>
@@ -32,95 +18,22 @@
 {% endfor %}
 </div>
 
-<div class="deck">
-  <div class="top"><img class="art" id="art" alt="">
-  <div class="info">
-  <span class="live off" id="live">OFF AIR</span> <span class="muted" id="chname">Pick a channel</span>
-  <div class="title" id="title">&nbsp;</div>
-  <div class="muted" id="writers">&nbsp;</div>
-  <div class="muted" id="released">&nbsp;</div>
-  <div class="bar"><div id="prog"></div></div>
-  <div class="times"><span id="elapsed">0:00</span><span id="left">0:00</span></div>
-  <div class="controls">
-    <button id="tune">Tune in</button><button id="stop" class="stop">Stop</button>
-    <label class="muted">Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.9"></label>
-  </div>
-  </div></div>
-  <div class="lists">
-    <div><b>Up next</b><ol id="next"></ol></div>
-    <div><b>Just played</b><ol id="prev"></ol></div>
-  </div>
-</div>
-<audio id="audio" preload="auto"></audio>
-
 <script>
-const $ = id => document.getElementById(id), audio = $('audio');
-let slug = new URLSearchParams(location.search).get('channel') || '{{ channels[0].slug if channels else "" }}';
-let state = null, fetchedAt = 0, playing = false;
-const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-const day = d => d ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'}) : '';
-const esc = s => (s || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const item = t => `<li><img src="${t.image_url}" alt="" loading="lazy"><a href="/songs/${t.song_id}">${esc(t.title)}</a> <span class="muted">${fmt(t.duration)}${t.released_on ? ' · ' + day(t.released_on) : ''}</span></li>`;
-
-// Where the channel is right now, by the server's clock plus the time since we asked.
-const liveOffset = () => state.now.offset + (performance.now() - fetchedAt) / 1000;
-
-async function fetchNow() {
-  const r = await fetch(`/api/channels/${slug}/now`);
-  state = await r.json(); fetchedAt = performance.now();
-  render();
-}
-
-function render() {
-  document.querySelectorAll('.chan').forEach(b => b.classList.toggle('on', b.dataset.slug === slug));
-  $('chname').textContent = state.channel.name + ' · ' + (state.channel.program || '');
-  $('title').innerHTML = `<a href="/songs/${state.now.song_id}">${esc(state.now.title)}</a>`;
-  $('writers').textContent = state.now.writers || '';
-  $('released').textContent = state.now.released_on ? 'Released ' + day(state.now.released_on) + (state.now.released_in ? ' · ' + state.now.released_in : '') : '';
-  if ($('art').getAttribute('src') !== state.now.image_url) $('art').src = state.now.image_url;
-  $('next').innerHTML = state.next.map(item).join('');
-  $('prev').innerHTML = state.previous.map(item).join('');
-}
-
-async function tune() {
-  await fetchNow();
-  playing = true;
-  $('live').textContent = 'LIVE'; $('live').classList.remove('off');
-  history.replaceState(null, '', `?channel=${slug}`);
-  audio.src = state.now.audio_url;
-  audio.addEventListener('loadedmetadata', () => { audio.currentTime = liveOffset(); audio.play(); }, {once: true});
-}
-
-function stop() {
-  playing = false; audio.pause(); audio.removeAttribute('src');
-  $('live').textContent = 'OFF AIR'; $('live').classList.add('off');
-}
-
-audio.addEventListener('ended', () => playing && tune());
-audio.addEventListener('error', () => playing && setTimeout(tune, Math.max(1000, (state.now.remaining - (performance.now() - fetchedAt) / 1000) * 1000)));
-$('tune').onclick = tune; $('stop').onclick = stop;
-$('vol').oninput = e => audio.volume = e.target.value; audio.volume = $('vol').value;
-document.querySelectorAll('.chan').forEach(b => b.onclick = () => { slug = b.dataset.slug; playing ? tune() : fetchNow(); });
-
-// Progress bar, from the live clock (no seeking: it's radio).
-setInterval(() => {
-  if (!state) return;
-  const at = playing && !audio.paused ? audio.currentTime : liveOffset();
-  $('prog').style.width = Math.min(100, 100 * at / state.now.duration) + '%';
-  $('elapsed').textContent = fmt(at); $('left').textContent = '-' + fmt(state.now.duration - at);
-  if (!playing && at >= state.now.duration) fetchNow();
-}, 500);
-
-// Stay in step: every 20 s check the channel; resync if we drifted or the track changed under us.
-setInterval(async () => {
-  const dial = await (await fetch('/api/channels')).json();
-  dial.forEach(c => { const el = $('np-' + c.channel.slug); if (el) el.textContent = 'Now: ' + c.now.title; });
-  if (!playing) return;
-  const before = state.now.take_id; await fetchNow();
-  if (state.now.take_id !== before || Math.abs(audio.currentTime - liveOffset()) > 4) tune();
-}, 20000);
-
-if (slug) fetchNow();
-fetch('/api/channels').then(r => r.json()).then(d => d.forEach(c => { const el = $('np-' + c.channel.slug); if (el) el.textContent = 'Now: ' + c.now.title; }));
+// The radio page opens the tray fully and shows what's on each channel.
+// (On a first full load the tray's script comes after this one, so wait for it.)
+const boot = () => {
+Radio.open(true);
+const mark = () => document.querySelectorAll('.chan').forEach(b => b.classList.toggle('on', b.dataset.slug === Radio.slug));
+const dial = list => list.forEach(c => { const el = document.getElementById('np-' + c.channel.slug); if (el) el.textContent = 'Now: ' + c.now.title; });
+document.querySelectorAll('.chan').forEach(b => b.onclick = () => { Radio.select(b.dataset.slug); mark(); });
+const wanted = new URLSearchParams(location.search).get('channel');
+if (wanted && wanted !== Radio.slug) Radio.select(wanted);
+mark(); dial(Radio.channels);
+// One listener at a time, however often this page is visited.
+document.removeEventListener('radio:channels', window._radioDial); document.removeEventListener('radio:state', window._radioMark);
+window._radioDial = e => dial(e.detail); window._radioMark = () => mark();
+document.addEventListener('radio:channels', window._radioDial); document.addEventListener('radio:state', window._radioMark);
+};
+window.Radio ? boot() : document.addEventListener('DOMContentLoaded', boot);
 </script>
 {% endblock %}

@@ -23,10 +23,186 @@
   .card { display: flex; flex-direction: column; gap: .2rem; border: 1px solid #e3e3e3; border-radius: 6px; padding: .75rem 1rem; color: inherit; }
   .card:hover { border-color: #1a5fb4; text-decoration: none; } .small { font-size: 13px; color: #666; }
   input[type=search] { font: inherit; padding: .3rem .5rem; width: 18rem; }
+  body { padding-bottom: 96px; }
+
+  /* ---- Radio tray: fixed at the bottom of every page, expands to the full deck ---- */
+  #tray { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: #fff; border-top: 1px solid #ddd;
+          box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
+  #tray .inner { max-width: 960px; margin: 0 auto; padding: 0 1.5rem; }
+  #tray .barline { height: 3px; background: #eee; } #tray .barline div { height: 100%; width: 0; background: #1a5fb4; }
+  #tray .row { display: flex; align-items: center; gap: .75rem; height: 64px; }
+  #tray .thumb { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; background: #1d1b18; flex: none; }
+  #tray .what { flex: 1; min-width: 0; line-height: 1.25; }
+  #tray .what .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #tray .what .s { font-size: 12.5px; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #tray button { font: inherit; border-radius: 6px; cursor: pointer; }
+  #tray .go { padding: .3rem .9rem; border: 1px solid #1a5fb4; background: #1a5fb4; color: #fff; }
+  #tray .go.on { background: #fff; color: #1a5fb4; }
+  #tray .more { border: 1px solid #ddd; background: #fff; padding: .3rem .6rem; }
+  #tray select { font: inherit; padding: .25rem; }
+  #tray .live { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #fff; background: #c01c28;
+                border-radius: 3px; padding: 0 5px; margin-right: .35rem; vertical-align: 1px; }
+  #tray .live.off { background: #aaa; }
+  #tray .deck { display: none; max-height: 62vh; overflow: auto; padding: 1rem 0 .5rem; border-bottom: 1px solid #eee; }
+  #tray.open .deck { display: block; }
+  #tray .top { display: flex; gap: 1.25rem; align-items: flex-start; } #tray .top .info { flex: 1; min-width: 0; }
+  #tray .art { width: 200px; height: 200px; object-fit: cover; border-radius: 6px; background: #1d1b18; flex: none; }
+  #tray .title { font-size: 22px; font-weight: 600; margin: .2rem 0 0; }
+  #tray .times { display: flex; justify-content: space-between; font-size: 12px; color: #888; margin-top: .5rem; }
+  #tray .bigbar { height: 6px; background: #eee; border-radius: 3px; overflow: hidden; margin-top: .75rem; }
+  #tray .bigbar div { height: 100%; width: 0; background: #1a5fb4; }
+  #tray .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem; }
+  #tray .lists ol { padding-left: 1.25rem; margin: .25rem 0; } #tray .lists li { margin: .15rem 0; }
+  #tray .lists li img { width: 26px; height: 26px; object-fit: cover; border-radius: 3px; vertical-align: middle; margin-right: .4rem; }
 </style>
 </head>
 <body>
 <nav><strong>Song archive</strong><a href="/me">Me</a><a href="/radio">Radio</a><a href="/">Songs</a><a href="/projects">Projects</a><a href="/people">People</a><a href="/releases">Releases</a><a href="/details">Themes &amp; places</a></nav>
-{% block content %}{% endblock %}
+<main id="main">{% block content %}{% endblock %}</main>
+
+<div id="tray">
+  <div class="inner">
+    <div class="deck">
+      <div class="top"><img class="art" id="r-art" alt="">
+        <div class="info">
+          <div class="muted" id="r-chan">&nbsp;</div>
+          <div class="title" id="r-title">&nbsp;</div>
+          <div class="muted" id="r-writers">&nbsp;</div>
+          <div class="muted" id="r-released">&nbsp;</div>
+          <div class="bigbar"><div id="r-bigprog"></div></div>
+          <div class="times"><span id="r-elapsed">0:00</span><span id="r-left">0:00</span></div>
+          <label class="muted">Volume <input id="r-vol" type="range" min="0" max="1" step="0.05" value="0.9"></label>
+        </div></div>
+      <div class="lists"><div><b>Up next</b><ol id="r-next"></ol></div><div><b>Just played</b><ol id="r-prev"></ol></div></div>
+    </div>
+  </div>
+  <div class="barline"><div id="r-prog"></div></div>
+  <div class="inner"><div class="row">
+    <img class="thumb" id="r-thumb" alt="">
+    <div class="what"><div class="t"><span class="live off" id="r-live">OFF AIR</span><span id="r-ttl">Radio</span></div>
+      <div class="s" id="r-sub">&nbsp;</div></div>
+    <select id="r-select" aria-label="Channel"></select>
+    <button class="go" id="r-go">Tune in</button>
+    <button class="more" id="r-more" aria-label="Expand player">▲</button>
+  </div></div>
+  <audio id="r-audio" preload="auto"></audio>
+</div>
+
+<script>
+// ---- Radio: one player for the whole site. Channels play as if live: everyone hears the same moment. ----
+window.Radio = (() => {
+  const $ = id => document.getElementById(id), audio = $('r-audio'), tray = $('tray');
+  let slug = localStorage.getItem('radio.channel') || '', state = null, fetchedAt = 0, playing = false, channels = [];
+  const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const day = d => d ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'}) : '';
+  const esc = s => (s || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const rel = t => t.release_id ? `<a href="/releases/${t.release_id}">${esc(t.released_in)}</a>` : esc(t.released_in || '');
+  const item = t => `<li><img src="${t.image_url}" alt="" loading="lazy"><a href="/songs/${t.song_id}">${esc(t.title)}</a> <span class="muted">${fmt(t.duration)}${t.released_on ? ' · ' + day(t.released_on) : ''}</span></li>`;
+  const liveOffset = () => state.now.offset + (performance.now() - fetchedAt) / 1000;
+
+  async function fetchNow() {
+    if (!slug) return;
+    state = await (await fetch(`/api/channels/${slug}/now`)).json(); fetchedAt = performance.now();
+    render();
+  }
+  function render() {
+    const n = state.now, chan = `${state.channel.name} · ${state.channel.program || ''}`;
+    $('r-ttl').textContent = n.title;
+    $('r-sub').innerHTML = esc(chan) + (n.released_in ? ' · ' + rel(n) : '');
+    $('r-chan').textContent = chan;
+    $('r-title').innerHTML = `<a href="/songs/${n.song_id}">${esc(n.title)}</a>`;
+    $('r-writers').textContent = n.writers || '';
+    $('r-released').innerHTML = n.released_on ? 'Released ' + day(n.released_on) + (n.released_in ? ' · ' + rel(n) : '') : '';
+    for (const id of ['r-art', 'r-thumb']) if ($(id).getAttribute('src') !== n.image_url) $(id).src = n.image_url;
+    $('r-next').innerHTML = state.next.map(item).join('');
+    $('r-prev').innerHTML = state.previous.map(item).join('');
+    $('r-select').value = slug;
+    document.dispatchEvent(new CustomEvent('radio:state', {detail: {slug, state, playing}}));
+  }
+  async function tune() {
+    await fetchNow();
+    playing = true; $('r-go').textContent = 'Stop'; $('r-go').classList.add('on');
+    $('r-live').textContent = 'LIVE'; $('r-live').classList.remove('off');
+    audio.src = state.now.audio_url;
+    audio.addEventListener('loadedmetadata', () => { audio.currentTime = liveOffset(); audio.play(); }, {once: true});
+  }
+  function stop() {
+    playing = false; audio.pause(); audio.removeAttribute('src');
+    $('r-go').textContent = 'Tune in'; $('r-go').classList.remove('on');
+    $('r-live').textContent = 'OFF AIR'; $('r-live').classList.add('off');
+    if (state) render();
+  }
+  function select(s) { slug = s; localStorage.setItem('radio.channel', s); playing ? tune() : fetchNow(); }
+  function open(on = true) { tray.classList.toggle('open', on); $('r-more').textContent = on ? '▼' : '▲'; }
+
+  audio.addEventListener('ended', () => playing && tune());
+  audio.addEventListener('error', () => playing && setTimeout(tune, Math.max(1000, (state.now.remaining - (performance.now() - fetchedAt) / 1000) * 1000)));
+  $('r-go').onclick = () => playing ? stop() : tune();
+  $('r-more').onclick = () => open(!tray.classList.contains('open'));
+  $('r-select').onchange = e => select(e.target.value);
+  $('r-vol').oninput = e => audio.volume = e.target.value; audio.volume = $('r-vol').value;
+
+  // Progress, from the live clock (no seeking: it's radio).
+  setInterval(() => {
+    if (!state) return;
+    const at = playing && !audio.paused ? audio.currentTime : liveOffset(), pct = Math.min(100, 100 * at / state.now.duration) + '%';
+    $('r-prog').style.width = pct; $('r-bigprog').style.width = pct;
+    $('r-elapsed').textContent = fmt(at); $('r-left').textContent = '-' + fmt(state.now.duration - at);
+    if (!playing && at >= state.now.duration) fetchNow();
+  }, 500);
+
+  // Every 20 s: refresh the channel list and stay in step with the live clock.
+  async function poll() {
+    channels = await (await fetch('/api/channels')).json();
+    document.dispatchEvent(new CustomEvent('radio:channels', {detail: channels}));
+    if (!playing) return;
+    const before = state.now.take_id; await fetchNow();
+    if (state.now.take_id !== before || Math.abs(audio.currentTime - liveOffset()) > 4) tune();
+  }
+  setInterval(poll, 20000);
+
+  fetch('/api/channels').then(r => r.json()).then(list => {
+    channels = list;
+    $('r-select').innerHTML = list.map(c => `<option value="${c.channel.slug}">${esc(c.channel.name)}: ${esc(c.channel.program || '')}</option>`).join('');
+    if (!list.some(c => c.channel.slug === slug)) slug = list.length ? list[0].channel.slug : '';
+    fetchNow();
+    document.dispatchEvent(new CustomEvent('radio:channels', {detail: channels}));
+  });
+  return {select, tune, stop, open, get slug() { return slug; }, get channels() { return channels; }};
+})();
+
+// ---- Keep the radio playing between pages: load pages into <main> instead of reloading. ----
+(() => {
+  const skip = p => /^\/(audio|api|art)\//.test(p) || /\/play$/.test(p);   // the release player has its own audio
+  async function go(url, push) {
+    const r = await fetch(url);
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('text/html')) { location.href = url; return; }
+    const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+    document.title = doc.title;
+    const main = document.getElementById('main');
+    main.replaceWith(doc.getElementById('main'));
+    if (push) history.pushState(null, '', url);
+    window.scrollTo(0, 0);
+    // Scripts in the new page: run each in its own block so a revisit doesn't clash with the last run.
+    document.getElementById('main').querySelectorAll('script').forEach(old => {
+      const s = document.createElement('script'); s.textContent = '{\n' + old.textContent + '\n}'; old.replaceWith(s);
+    });
+    document.dispatchEvent(new Event('page:load'));
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) return;
+    const u = new URL(a.href, location.href);
+    if (u.origin !== location.origin || skip(u.pathname)) return;
+    if (u.pathname === location.pathname && u.search === location.search && u.hash) return;
+    e.preventDefault(); go(u.href, true);
+  });
+  window.addEventListener('popstate', () => go(location.href, false));
+  document.addEventListener('submit', e => {
+    const f = e.target; if ((f.method || 'get').toLowerCase() !== 'get' || new URL(f.action, location.href).origin !== location.origin) return;
+    e.preventDefault(); go(f.action.split('?')[0] + '?' + new URLSearchParams(new FormData(f)), true);
+  });
+})();
+</script>
 </body>
 </html>
