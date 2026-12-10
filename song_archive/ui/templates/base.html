@@ -60,6 +60,8 @@
   #tray.docked .barline, #tray.docked .inner.bar { position: fixed; left: 0; right: 0; z-index: 50; background: #fff; }
   #tray.docked .barline { bottom: 76px; } #tray.docked .inner.bar { bottom: 0; max-width: none; padding: 0 max(1.5rem, calc((100vw - 1100px) / 2 + 1.5rem)); box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
   #tray.docked #r-more { display: none; }
+  #tray .cardctl { display: none; } #tray.docked .cardctl { display: flex; align-items: center; gap: 1.25rem; margin-top: .9rem; }
+  #tray .go.big { font-size: 1.1rem; padding: .5rem 1.6rem; }
   #tray .top { display: flex; gap: 1.25rem; align-items: flex-start; } #tray .top .info { flex: 1; min-width: 0; }
   #tray .art { width: 200px; height: 200px; object-fit: cover; border-radius: 6px; background: #1d1b18; flex: none; }
   #tray .title { font-size: 1.467rem; font-weight: 600; margin: .2rem 0 0; }
@@ -141,7 +143,8 @@
           <div class="muted" id="r-released">&nbsp;</div>
           <div class="bigbar"><div id="r-bigprog"></div></div>
           <div class="times"><span id="r-elapsed">0:00</span><span id="r-left">0:00</span></div>
-          <label class="muted vol">Volume <input id="r-vol" type="range" min="0" max="1" step="0.05" value="0.9"></label>
+          <div class="cardctl"><button class="go big" id="r-go2">Tune in</button>
+          <label class="muted vol">Volume <input id="r-vol" type="range" min="0" max="1" step="0.05" value="0.9"></label></div>
         </div></div>
       <div class="lists"><div><b>Up next</b><ol id="r-next"></ol></div><div><b>Just played</b><ol id="r-prev"></ol></div></div>
     </div>
@@ -194,6 +197,7 @@ window.Radio = (() => {
     if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({
       title: n.title, artist: n.writers || '', album: queue ? queue.name : chan,
       artwork: [{src: new URL(n.image_url, location.href).href, sizes: '512x512'}]});
+    syncCard();
     document.dispatchEvent(new CustomEvent('radio:state', {detail: {slug, state, playing}}));
   }
   async function tune() {
@@ -275,6 +279,10 @@ window.Radio = (() => {
     ms.setActionHandler('nexttrack', () => queue && step(1));
     ms.setActionHandler('previoustrack', () => queue && step(audio.currentTime > 3 ? 0 : -1));
   }
+  // The big button on the Radio page's card mirrors the bar's main button.
+  function syncCard() { $('r-go2').textContent = $('r-go').textContent; $('r-go2').classList.toggle('on', $('r-go').classList.contains('on')); }
+  $('r-go2').onclick = () => { $('r-go').click(); setTimeout(syncCard, 50); };
+  new MutationObserver(syncCard).observe($('r-go'), {childList: true, attributes: true});
   $('r-back').onclick = () => step(audio.currentTime > 3 ? 0 : -1);
   $('r-next-btn').onclick = () => step(1);
   document.querySelector('#tray .bigbar').onclick = e => {
