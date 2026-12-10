@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{% block title %}Song archive{% endblock %}</title>
 <style>
-  body { font: 15px/1.5 -apple-system, system-ui, sans-serif; max-width: 960px; margin: 0 auto; padding: 1rem 1.5rem; color: #222; }
+  /* All type is in rem: change this one number to scale the whole site. */
+  html { font-size: 18px; }
+  body { font: 1.0rem/1.5 -apple-system, system-ui, sans-serif; max-width: 1100px; margin: 0 auto; padding: 1rem 1.5rem; color: #1d1d1d; }
   nav { display: flex; gap: 1.25rem; border-bottom: 1px solid #ddd; padding-bottom: .5rem; margin-bottom: 1rem; }
   nav strong { margin-right: auto; }
   a { color: #1a5fb4; text-decoration: none; } a:hover { text-decoration: underline; }
   table { border-collapse: collapse; width: 100%; }
   th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eee; vertical-align: top; }
   th { font-weight: 600; color: #555; }
-  .muted { color: #888; }
+  .muted { color: #666; }
   audio { height: 28px; max-width: 260px; }
-  .tag { font-size: 12px; background: #eef; border-radius: 3px; padding: 0 .35rem; }
+  .tag { font-size: 0.8rem; background: #eef; border-radius: 3px; padding: 0 .35rem; }
   .ai { background: #fde8c8; } .character { background: #e2f3e2; } .project { background: #e6e0f5; }
   pre.lyrics { white-space: pre-wrap; font-family: inherit; background: #fafafa; padding: .75rem; border-left: 3px solid #ddd; }
   section.version { border: 1px solid #e3e3e3; border-radius: 6px; padding: .5rem 1rem; margin: 1rem 0; }
@@ -22,36 +24,36 @@
   .empty { padding: 2rem; text-align: center; color: #888; border: 1px dashed #ccc; border-radius: 6px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; }
   .card { display: flex; flex-direction: column; gap: .2rem; border: 1px solid #e3e3e3; border-radius: 6px; padding: .75rem 1rem; color: inherit; }
-  .card:hover { border-color: #1a5fb4; text-decoration: none; } .small { font-size: 13px; color: #666; }
+  .card:hover { border-color: #1a5fb4; text-decoration: none; } .small { font-size: 0.867rem; color: #666; }
   input[type=search] { font: inherit; padding: .3rem .5rem; width: 18rem; max-width: 100%; box-sizing: border-box; }
   img { max-width: 100%; }
   /* Round play button used in lists across the site. */
-  .pt { font: inherit; font-size: 13px; border: 1px solid #ccd; border-radius: 50%; width: 30px; height: 30px; padding: 0; background: #fff; color: #1a5fb4; cursor: pointer; }
+  .pt { font: inherit; font-size: 0.867rem; border: 1px solid #ccd; border-radius: 50%; width: 2rem; height: 2rem; padding: 0; background: #fff; color: #1a5fb4; cursor: pointer; }
   tr.now .pt { background: #1a5fb4; color: #fff; }
-  body { padding-bottom: 96px; }
+  body { padding-bottom: 110px; }
 
   /* ---- Radio tray: fixed at the bottom of every page, expands to the full deck ---- */
   #tray { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: #fff; border-top: 1px solid #ddd;
           box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
-  #tray .inner { max-width: 960px; margin: 0 auto; padding: 0 1.5rem; }
+  #tray .inner { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem; }
   #tray .barline { height: 3px; background: #eee; } #tray .barline div { height: 100%; width: 0; background: #1a5fb4; }
-  #tray .row { display: flex; align-items: center; gap: .75rem; height: 64px; }
-  #tray .thumb { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; background: #1d1b18; flex: none; }
+  #tray .row { display: flex; align-items: center; gap: .75rem; height: 76px; }
+  #tray .thumb { width: 54px; height: 54px; border-radius: 4px; object-fit: cover; background: #1d1b18; flex: none; }
   #tray .what { flex: 1; min-width: 0; line-height: 1.25; }
   #tray .what .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #tray .what .s { font-size: 12.5px; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #tray .what .s { font-size: 0.833rem; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #tray button { font: inherit; border-radius: 6px; cursor: pointer; }
   #tray .go { padding: .3rem .9rem; border: 1px solid #1a5fb4; background: #1a5fb4; color: #fff; }
   #tray .go.on { background: #fff; color: #1a5fb4; }
   #tray .more { border: 1px solid #ddd; background: #fff; padding: .3rem .6rem; }
   #tray select { font: inherit; padding: .25rem; }
-  #tray .live { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #fff; background: #c01c28;
+  #tray .live { display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: .08em; color: #fff; background: #c01c28;
                 border-radius: 3px; padding: 0 5px; margin-right: .35rem; vertical-align: 1px; }
   #tray .live.off { background: #aaa; }
   #tray .deck { display: none; max-height: 62vh; overflow: auto; padding: 1rem 0 .5rem; border-bottom: 1px solid #eee; }
   #tray.open .deck { display: block; }
   /* Docked: on the Radio page the player sits in the page as a card, controls on top, instead of floating over it. */
-  #tray.docked { position: static; display: flex; flex-direction: column; max-width: 960px; margin: 0 auto 1.5rem;
+  #tray.docked { position: static; display: flex; flex-direction: column; max-width: 1100px; margin: 0 auto 1.5rem;
                  border: 1px solid #e3e3e3; border-radius: 10px; box-shadow: none; overflow: hidden; }
   body.has-dock { padding-bottom: 1rem; }
   #tray.docked .inner { max-width: none; margin: 0; padding: 0 1.25rem; }
@@ -63,8 +65,8 @@
   #tray.docked #r-more { display: none; }
   #tray .top { display: flex; gap: 1.25rem; align-items: flex-start; } #tray .top .info { flex: 1; min-width: 0; }
   #tray .art { width: 200px; height: 200px; object-fit: cover; border-radius: 6px; background: #1d1b18; flex: none; }
-  #tray .title { font-size: 22px; font-weight: 600; margin: .2rem 0 0; }
-  #tray .times { display: flex; justify-content: space-between; font-size: 12px; color: #888; margin-top: .5rem; }
+  #tray .title { font-size: 1.467rem; font-weight: 600; margin: .2rem 0 0; }
+  #tray .times { display: flex; justify-content: space-between; font-size: 0.8rem; color: #888; margin-top: .5rem; }
   #tray.queue .bigbar { cursor: pointer; }
   #tray .live.rel { background: #2e7d32; }
   #tray .bigbar { height: 6px; background: #eee; border-radius: 3px; overflow: hidden; margin-top: .75rem; }
@@ -77,16 +79,17 @@
   @media (pointer: coarse) { #tray .vol { display: none; } }
   /* ---- Phones ---- */
   @media (max-width: 700px) {
-    body { font-size: 16px; padding: .5rem .9rem; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+    html { font-size: 17px; }
+    body { font-size: 1.067rem; padding: .5rem .9rem; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
     /* One row that scrolls sideways, pinned to the top. */
     nav { gap: 1.1rem; position: sticky; top: 0; background: #fff; z-index: 40; margin: -.5rem -.9rem .75rem; padding: .6rem .9rem;
           overflow-x: auto; white-space: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     nav::-webkit-scrollbar { display: none; }
     nav strong { margin-right: .25rem; } nav a { flex: none; }
-    h1 { font-size: 26px; line-height: 1.2; } h2 { font-size: 20px; }
+    h1 { font-size: 1.733rem; line-height: 1.2; } h2 { font-size: 1.333rem; }
     th, td { padding: .45rem .35rem; }
     .cols { columns: 1; } .cards { grid-template-columns: 1fr; }
-    input[type=search] { width: 100%; font-size: 16px; padding: .5rem; }
+    input[type=search] { width: 100%; font-size: 1.067rem; padding: .5rem; }
     main form { display: flex; gap: .5rem; } main form input[type=search] { flex: 1; width: auto; }
     main form button { font: inherit; padding: .4rem .8rem; }
     table.details th { width: 6rem; }
@@ -96,20 +99,20 @@
     .t-people td:nth-child(n+3), .t-people th:nth-child(n+3),
     .t-takes td:nth-child(4), .t-takes th:nth-child(4),
     .t-tracks td:nth-child(5), .t-tracks th:nth-child(5) { display: none; }
-    .t-takes, .t-tracks { font-size: 15px; }
+    .t-takes, .t-tracks { font-size: 1.0rem; }
     /* Takes become small stacked cards: play button on the left, details beside it. */
     .t-takes tr:first-child { display: none; }
     .t-takes tr { display: grid; grid-template-columns: 44px 1fr; column-gap: .5rem; padding: .55rem 0; border-bottom: 1px solid #eee; }
     .t-takes td { border: none; padding: 0; } .t-takes td:empty { display: none; }
     .t-takes td:nth-child(1) { grid-row: span 6; }
-    .t-takes td:nth-child(2), .t-takes td:nth-child(3) { display: inline; color: #666; font-size: 14px; }
-    .t-takes td:nth-child(5) { font-size: 14px; }
+    .t-takes td:nth-child(2), .t-takes td:nth-child(3) { display: inline; color: #666; font-size: 0.933rem; }
+    .t-takes td:nth-child(5) { font-size: 0.933rem; }
     .t-takes td:nth-child(6) a { white-space: nowrap; }
-    .pt { width: 36px; height: 36px; }
+    .pt { width: 2.4rem; height: 2.4rem; }
     /* Tray */
     #tray .inner { padding: 0 .75rem; }
-    #tray .row { gap: .5rem; height: 64px; }
-    #tray .thumb { width: 42px; height: 42px; }
+    #tray .row { gap: .5rem; height: 70px; }
+    #tray .thumb { width: 46px; height: 46px; }
     #tray select { display: none; }
     #tray .go { padding: .45rem .7rem; }
     #tray.queue .thumb { display: none; } #tray.queue .more { padding: .45rem .45rem; }
@@ -118,12 +121,12 @@
     #tray .deck { max-height: calc(100vh - 140px); }
     #tray .top { gap: .9rem; }
     #tray .art { width: 112px; height: 112px; }
-    #tray .title { font-size: 19px; line-height: 1.25; }
+    #tray .title { font-size: 1.267rem; line-height: 1.25; }
     #tray.docked .top { flex-wrap: wrap; } #tray.docked .top .info { flex-basis: 150px; }
     #tray .lists { grid-template-columns: 1fr; gap: .75rem; }
     #tray.docked { margin: 0 -.9rem 1rem; border-radius: 0; border-left: none; border-right: none; }
     #tray.docked .row { height: auto; }
-    #tray.docked .go { padding: .55rem 1.4rem; font-size: 17px; }
+    #tray.docked .go { padding: .55rem 1.4rem; font-size: 1.133rem; }
   }
 </style>
 </head>
