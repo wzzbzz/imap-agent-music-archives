@@ -14,14 +14,16 @@
     <h1 style="margin:0">{{ release.collection }} {{ release.number or release.name }}</h1>
     <p class="muted" style="margin:.25rem 0 .75rem">{% if release.released_on %}{{ release.released_on }} · {% endif %}{{ tracks|length }} tracks{% set total = tracks|sum(attribute='duration') %}{% if total %} · {{ (total // 60)|int }} min{% endif %}</p>
     <button class="playall" id="playall">▶ Play this release</button>
+    <span class="muted" style="margin-left:.5rem"><a href="#" id="all">all</a> · <a href="#" id="none">none</a></span>
     <a class="muted" style="margin-left:.75rem" href="/releases/{{ release.id }}/play">Lyrics view</a>
   </div>
 </div>
 <table id="tracks">
-  <tr><th></th><th>#</th><th>Song</th><th>Listed as</th><th>Length</th></tr>
+  <tr><th></th><th></th><th>#</th><th>Song</th><th>Listed as</th><th>Length</th></tr>
   {% for t in tracks %}
-  <tr data-pos="{{ loop.index0 }}">
-    <td>{% if t.playable %}<button class="pt" data-pos="{{ loop.index0 }}" title="Play from here">▶</button>{% endif %}</td>
+  <tr data-pos="{{ t.position }}">
+    <td>{% if t.playable %}<input type="checkbox" class="pick" value="{{ t.position }}" checked title="Include in playback">{% endif %}</td>
+    <td>{% if t.playable %}<button class="pt" data-pos="{{ t.position }}" title="Play from here">▶</button>{% endif %}</td>
     <td>{{ t.position }}</td><td><a href="/songs/{{ t.song_id }}">{{ t.title }}</a></td><td>{{ t.title_as_listed or '' }}</td>
     <td class="muted">{% if t.duration %}{{ (t.duration // 60)|int }}:{{ '%02d' % ((t.duration % 60)|round|int % 60) }}{% endif %}</td>
   </tr>
@@ -30,10 +32,19 @@
 <script>
 const boot = () => {
   const id = {{ release.id }};
-  document.getElementById('playall').onclick = () => Radio.playRelease(id, 0);
-  document.querySelectorAll('.pt').forEach(b => b.onclick = () => Radio.playRelease(id, +b.dataset.pos));
+  const picks = [...document.querySelectorAll('.pick')], btn = document.getElementById('playall');
+  const chosen = () => picks.filter(c => c.checked).map(c => +c.value);
+  const label = () => { const n = chosen().length; btn.textContent = n === picks.length ? '▶ Play this release' : `▶ Play ${n} selected`; btn.disabled = !n; };
+  picks.forEach(c => c.onchange = label);
+  document.getElementById('all').onclick = e => { e.preventDefault(); picks.forEach(c => c.checked = true); label(); };
+  document.getElementById('none').onclick = e => { e.preventDefault(); picks.forEach(c => c.checked = false); label(); };
+  btn.onclick = () => Radio.playRelease(id, null, chosen());
+  // Play from a track: that track, then the checked tracks after it.
+  document.querySelectorAll('.pt').forEach(b => b.onclick = () => {
+    const p = +b.dataset.pos; Radio.playRelease(id, p, [...new Set([p, ...chosen()])].sort((a, b) => a - b));
+  });
   const mark = () => document.querySelectorAll('#tracks tr[data-pos]').forEach(r =>
-    r.classList.toggle('now', Radio.queue && Radio.queue.id === id && Radio.queue.i === +r.dataset.pos));
+    r.classList.toggle('now', !!Radio.queue && Radio.queue.id === id && Radio.queue.position === +r.dataset.pos));
   mark();
   document.removeEventListener('radio:state', window._releaseMark);
   window._releaseMark = mark; document.addEventListener('radio:state', mark);

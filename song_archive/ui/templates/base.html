@@ -145,12 +145,14 @@ window.Radio = (() => {
   const asItem = (t, q) => ({title: t.title, song_id: t.song_id, take_id: t.take_id, duration: t.duration_seconds || 0,
                              writers: t.writers, image_url: `/art/take/${t.take_id}`, released_on: q.released_on,
                              released_in: q.name, release_id: q.id, audio_url: t.audio_url});
-  async function playRelease(id, i = 0) {
-    if (!queue || queue.id !== id) {
-      const r = await (await fetch(`/api/releases/${id}`)).json();
-      queue = {id, name: `${r.collection} ${r.number ?? r.name ?? ''}`.trim(), released_on: r.released_on, tracks: r.tracks, i};
-    }
-    queue.i = i; playQueue();
+  // only: the release positions to play (all when omitted); start: the release position to begin at.
+  async function playRelease(id, start = null, only = null) {
+    const r = await (await fetch(`/api/releases/${id}`)).json();
+    const tracks = r.tracks.filter(t => !only || only.includes(t.position));
+    if (!tracks.length) return;
+    const i = Math.max(0, start == null ? 0 : tracks.findIndex(t => t.position === start));
+    queue = {id, name: `${r.collection} ${r.number ?? r.name ?? ''}`.trim(), released_on: r.released_on, tracks, i};
+    playQueue();
   }
   function playQueue() {
     const q = queue, items = q.tracks.map(t => asItem(t, q));
@@ -219,7 +221,7 @@ window.Radio = (() => {
     document.dispatchEvent(new CustomEvent('radio:channels', {detail: channels}));
   });
   return {select, tune, stop, open, playRelease, get slug() { return slug; }, get channels() { return channels; },
-          get queue() { return queue && {id: queue.id, i: queue.i}; }};
+          get queue() { return queue && {id: queue.id, i: queue.i, position: queue.tracks[queue.i].position}; }};
 })();
 
 // ---- Keep the radio playing between pages: load pages into <main> instead of reloading. ----
