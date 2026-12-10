@@ -27,6 +27,10 @@ def one(sql, *args):
 
 
 def page(request, name, **ctx):
+    # The static exporter asks for pages with X-Static-Base: the public site's path (e.g. /radio/new).
+    # Pages then link with that prefix, use the public nav, and read data files instead of the live API.
+    base = request.headers.get("x-static-base")
+    ctx.update(static=base is not None, base=base or "")
     return templates.TemplateResponse(request, name, ctx)
 
 
@@ -106,10 +110,11 @@ def song(request: Request, song_id: int):
                 writers.append(c["name"])
     takes = [t for v in versions for t in v["takes"]]
     playable = [t for t in takes if t["audio_path"]]
-    first_rel = one("""SELECT r.id, r.released_on, c.name || coalesce(' #' || r.number, '') AS label
+    first_rel = q("""SELECT r.id, r.released_on, c.name || coalesce(' #' || r.number, '') AS label
                          FROM release_track rt JOIN release r ON r.id = rt.release_id JOIN collection c ON c.id = r.collection_id
                          JOIN take t ON t.id = rt.take_id JOIN version v ON v.id = t.version_id
                         WHERE v.song_id = %s AND r.released_on IS NOT NULL ORDER BY r.released_on LIMIT 1""", song_id)
+    first_rel = first_rel[0] if first_rel else None   # songs never on a dated release have none
     player = [{"take_id": t["id"], "song_id": song_id, "title": s["title"] + (f" ({t['kind']})" if t["kind"] else ""),
                "duration": float(t["duration_seconds"] or 0), "writers": ", ".join(writers),
                "image_url": f"/art/take/{t['id']}", "audio_url": f"/audio/{t['id']}",
@@ -410,6 +415,11 @@ DEFAULT_ART = """<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'><
 <circle cx='200' cy='200' r='34' fill='#c01c28'/><text x='200' y='352' text-anchor='middle' font-family='Georgia,serif' font-size='26' fill='#f6f1e7'>Jackie Puppet</text></svg>"""
 
 
+@app.get("/art/default")
+def art_default():
+    return Response(DEFAULT_ART, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=3600"})
+
+
 @app.get("/art/take/{take_id}")
 def art_take(take_id: int):
     path = take_art(take_id)
@@ -422,6 +432,17 @@ def art_take(take_id: int):
 def api_channels():
     chans = q("SELECT slug FROM channel ORDER BY position, name")
     return [on_air(c["slug"], upcoming=1) for c in chans]
+
+
+@app.get("/api/channels/{slug}/program")
+def api_channel_program(slug: str):
+    """A channel's whole program and its start time, so a static site can work out 'now' in the browser."""
+    ch, items = channel_program(slug)
+    keys = ("position", "title", "writers", "song_id", "take_id", "duration", "released_on", "released_in", "release_id")
+    return {"channel": {k: ch[k] for k in ("slug", "name", "program_slug", "program", "description")},
+            "epoch": ch["epoch"].isoformat(),
+            "tracks": [{k: i[k] for k in keys} | {"audio_url": f"/audio/{i['take_id']}", "image_url": f"/art/take/{i['take_id']}"}
+                       for i in items]}
 
 
 @app.get("/api/channels/{slug}/now")

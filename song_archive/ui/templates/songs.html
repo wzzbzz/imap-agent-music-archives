@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
-<form><input name="search" value="{{ search }}" placeholder="Search titles"> <button>Search</button></form>
-<p class="muted">{{ songs|length }} songs{% if label %} · {{ label }} · <a href="/">clear</a>{% endif %}</p>
+{% if static %}<p><input id="filter" type="search" placeholder="Search titles" autocomplete="off"></p>
+<p class="muted"><span id="count">{{ songs|length }}</span> songs</p>
+{% else %}<form><input name="search" value="{{ search }}" placeholder="Search titles"> <button>Search</button></form>
+<p class="muted">{{ songs|length }} songs{% if label %} · {{ label }} · <a href="/">clear</a>{% endif %}</p>{% endif %}
 {% if songs %}
 <table class="t-songs">
   <tr><th>Title</th><th>Authors</th><th>Versions</th><th>Takes</th></tr>
@@ -9,5 +11,10 @@
   <tr><td><a href="/songs/{{ s.id }}">{{ s.title }}</a></td><td>{{ s.authors or '' }}</td><td>{{ s.versions }}</td><td>{{ s.takes }}</td></tr>
   {% endfor %}
 </table>
+{% if static %}<script>
+{ const f = document.getElementById('filter'), rows = [...document.querySelectorAll('.t-songs tr')].slice(1), n = document.getElementById('count');
+  f.addEventListener('input', () => { const v = f.value.toLowerCase(); let c = 0;
+    rows.forEach(r => { const show = r.textContent.toLowerCase().includes(v); r.hidden = !show; c += show; }); n.textContent = c; }); }
+</script>{% endif %}
 {% else %}<div class="empty">No songs yet.</div>{% endif %}
 {% endblock %}

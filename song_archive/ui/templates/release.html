@@ -23,7 +23,7 @@
     <p class="muted" style="margin:.25rem 0 .75rem">{% if release.released_on %}{{ release.released_on }} · {% endif %}{{ tracks|length }} tracks{% set total = tracks|sum(attribute='duration') %}{% if total %} · {{ (total // 60)|int }} min{% endif %}</p>
     <button class="playall" id="playall">▶ Play this release</button>
     <span class="muted" style="margin-left:.5rem"><a href="#" id="all">all</a> · <a href="#" id="none">none</a></span>
-    <a class="muted" style="margin-left:.75rem" href="/releases/{{ release.id }}/play">Lyrics view</a>
+    {% if not static %}<a class="muted" style="margin-left:.75rem" href="/releases/{{ release.id }}/play">Lyrics view</a>{% endif %}
   </div>
 </div>
 <table id="tracks" class="t-tracks">

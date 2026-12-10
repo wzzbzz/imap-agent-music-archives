@@ -21,3 +21,13 @@ docker compose down            # stop (data stays in the song_archive_data volum
 - `import_catalog.py` imports the JackiePuppet catalog (songs, credits, characters, locations, settings, themes, title list). One-shot; usage in its docstring.
 - `load_new_releases.py` adds releases archived on disk (`archives/*/*/metadata.json`) that aren't in the database yet. Rerunnable; `--dry-run` shows what it would do.
 - `merge_songs.py "Keep Title" "Other Title"` merges duplicate songs (versions with matching lyrics combine; takes, credits and details move; other title becomes an alternate title).
+
+## Public site (jackiepuppet.com)
+
+A subset (Jackie Puppet Radio, songs, releases) is published as plain files, with no database on the server:
+
+    python3 export_static.py                      # builds static_site/ for jackiepuppet.com/radio/new (UI must be running)
+    RADIO=user@host:/path/to/radio ./deploy_static.sh   # uploads the site and any MP3s the server lacks
+
+The radio stays "live" without a server: each browser works out what's playing from the program and the channel's start time.
+Audio is served from the existing /radio/archives/ folder on jackiepuppet.com.
