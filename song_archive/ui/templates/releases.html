@@ -1,11 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
 {% if releases %}
-<table>
+<table class="t-releases">
   <tr><th>Collection</th><th>Release</th><th>Date</th><th>Tracks</th></tr>
   {% for r in releases %}
-  <tr><td>{{ r.collection }}</td><td><a href="/releases/{{ r.id }}">{{ r.number or r.name }}</a></td><td>{{ r.released_on or '' }}</td><td>{{ r.tracks }} <a href="/releases/{{ r.id }}/play" title="Play">▶</a></td></tr>
+  <tr><td>{{ r.collection }}</td><td><a href="/releases/{{ r.id }}">{{ r.number or r.name }}</a></td><td>{{ r.released_on or '' }}</td><td style="white-space:nowrap">{{ r.tracks }} <button class="pt" data-id="{{ r.id }}" title="Play this release">▶</button></td></tr>
   {% endfor %}
 </table>
+<script>
+{ const boot = () => document.querySelectorAll('.t-releases .pt').forEach(b => b.onclick = () => Radio.playRelease(+b.dataset.id));
+  window.Radio ? boot() : document.addEventListener('DOMContentLoaded', boot); }
+</script>
 {% else %}<div class="empty">No releases yet.</div>{% endif %}
 {% endblock %}
