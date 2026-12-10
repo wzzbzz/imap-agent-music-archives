@@ -13,7 +13,7 @@
 # per-file progress for the audio. DRY_RUN=1 shows what would be sent without sending it.
 set -eu
 [ "${1:-}" = "-v" ] && VERBOSE=1
-RADIO=${RADIO:-jackiepuppet@206.189.187.40:/home/jackiepuppet/public_html/radio}   # override with RADIO=login@server:/folder
+RADIO=${RADIO:-jackiepuppet@jackiepuppet.com:/home/jackiepuppet/public_html/radio}   # override with RADIO=login@server:/folder
 here=$(cd "$(dirname "$0")" && pwd)
 site="$here/static_site"
 [ -f "$site/index.html" ] || { echo "No $site: run python3 export_static.py first" >&2; exit 1; }

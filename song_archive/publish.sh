@@ -8,7 +8,7 @@
 set -eu
 cd "$(dirname "$0")"
 [ "${1:-}" = "-v" ] && export VERBOSE=1
-RADIO=${RADIO:-jackiepuppet@206.189.187.40:/home/jackiepuppet/public_html/radio}   # override with RADIO=login@server:/folder
+RADIO=${RADIO:-jackiepuppet@jackiepuppet.com:/home/jackiepuppet/public_html/radio}   # override with RADIO=login@server:/folder
 echo "Building the site from the local archive..."
 python3 export_static.py ${VERBOSE:+--verbose}
 echo "Uploading to $RADIO ..."
