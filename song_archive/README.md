@@ -28,6 +28,7 @@ A subset (Jackie Puppet Radio, songs, releases) is published as plain files, wit
 
     python3 export_static.py                      # builds static_site/ for jackiepuppet.com/radio/new (UI must be running)
     RADIO=user@host:/path/to/radio ./deploy_static.sh   # uploads the site and any MP3s the server lacks
+    RADIO=user@host:/path/to/radio ./publish.sh         # both steps at once
 
 The radio stays "live" without a server: each browser works out what's playing from the program and the channel's start time.
 Audio is served from the existing /radio/archives/ folder on jackiepuppet.com.
