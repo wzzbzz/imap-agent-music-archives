@@ -7,6 +7,8 @@
   .chan:hover { border-color: #1a5fb4; } .chan.on { border: 2px solid #1a5fb4; background: #f3f7fd; }
   .chan b { display: block; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #888; }
   .chan .prog { font-weight: 600; } .chan .np { font-size: 13px; color: #555; margin-top: .25rem; }
+  @media (max-width: 700px) { .dial { grid-template-columns: 1fr 1fr; gap: .5rem; } .chan { padding: .55rem .7rem; font-size: 14px; }
+    .chan b { font-size: 11px; } .chan .muted { display: none; } .chan .np { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } h1 { margin: .25rem 0 .6rem; } }
 </style>
 
 <h1>Radio</h1>

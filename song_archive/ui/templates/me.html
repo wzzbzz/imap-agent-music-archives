@@ -19,7 +19,7 @@
 <h2>My Songs <span class="muted" id="count">{{ songs|length }}</span></h2>
 {% if songs %}
 <p><input id="filter" type="search" placeholder="Filter my songs" autocomplete="off"></p>
-<table id="songs">
+<table id="songs" class="t-me">
 <tr><th>Song</th><th>My part</th><th>Versions</th><th>Takes</th><th>Last recorded</th><th>Listen</th></tr>
 {% for s in songs %}
 <tr>
@@ -27,7 +27,7 @@
   <td>{{ s.how }}{% if s.roles %} <span class="muted">({{ s.roles }})</span>{% endif %}</td>
   <td>{{ s.versions }}</td><td>{{ s.takes }}</td>
   <td class="muted">{{ s.last_recorded or '' }}</td>
-  <td>{% if s.latest_take %}<audio controls preload="none" src="/audio/{{ s.latest_take }}"></audio>{% endif %}</td>
+  <td>{% if s.latest_take %}<button class="pt" data-take="{{ s.latest_take }}" data-song="{{ s.id }}" data-title="{{ s.title }}" title="Play the latest take">▶</button>{% endif %}</td>
 </tr>
 {% endfor %}
 </table>
@@ -35,6 +35,10 @@
 const f = document.getElementById('filter'), rows = [...document.querySelectorAll('#songs tr')].slice(1), n = document.getElementById('count');
 f.addEventListener('input', () => { const v = f.value.toLowerCase(); let c = 0;
   rows.forEach(r => { const show = r.cells[0].textContent.toLowerCase().includes(v); r.hidden = !show; c += show; }); n.textContent = c; });
+// Listen: the latest take, in the shared player.
+document.querySelectorAll('#songs .pt').forEach(b => b.onclick = () => Radio.playList({id: 'me', name: 'My songs', items: [{
+  take_id: +b.dataset.take, song_id: +b.dataset.song, title: b.dataset.title, duration: 0,
+  image_url: `/art/take/${b.dataset.take}`, audio_url: `/audio/${b.dataset.take}`}]}));
 </script>
 {% else %}<p class="empty">No songs yet.</p>{% endif %}
 {% endblock %}

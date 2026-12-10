@@ -8,9 +8,15 @@
   .shead h1 { margin: 0; } .shead .by { font-size: 17px; margin: .15rem 0; }
   .playbtn { font: inherit; padding: .45rem 1.1rem; border-radius: 6px; border: 1px solid #1a5fb4; background: #1a5fb4; color: #fff; cursor: pointer; }
   .playbtn.alt { background: #fff; color: #1a5fb4; }
-  .pt { font: inherit; border: 1px solid #ccd; border-radius: 50%; width: 28px; height: 28px; background: #fff; color: #1a5fb4; cursor: pointer; }
   tr.now td { background: #f3f7fd; } tr.now .pt { background: #1a5fb4; color: #fff; }
-  .lyr-wrap { display: grid; grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 700px) {
+    .shead { flex-wrap: wrap; align-items: flex-start; gap: .9rem; }
+    .shead > div { flex: 1 1 180px; min-width: 0; }
+    .shead img { width: 104px; height: 104px; }
+    .shead h1 { font-size: 22px; }
+    .playbtn { padding: .6rem 1.2rem; font-size: 16px; }
+    section.version { padding: .5rem .75rem; }
+  }
 </style>
 <div class="shead">
   <img src="/art/take/{{ art_take }}" alt="">
@@ -42,7 +48,7 @@
   {% if v.lyrics %}<details{% if versions|length == 1 %} open{% endif %}><summary>Lyrics</summary><pre class="lyrics">{{ v.lyrics }}</pre></details>{% endif %}
   <h3>Takes</h3>
   {% if v.takes %}
-  <table>
+  <table class="t-takes">
     <tr><th></th><th>Kind</th><th>Length</th><th>File</th><th>Credits</th><th>Released on</th></tr>
     {% for t in v.takes %}
     <tr data-take="{{ t.id }}"><td>{% if t.audio_path %}<button class="pt" data-take="{{ t.id }}" title="Play take {{ t.id }}">▶</button>{% endif %}</td><td>{{ t.kind or '' }}</td><td>{% if t.duration_seconds %}{{ (t.duration_seconds // 60)|int }}:{{ '%02d'|format((t.duration_seconds % 60)|int) }}{% endif %}</td><td class="muted">{{ (t.audio_path or '').split('/')[-1] }}{% if t.notes %}<br>{{ t.notes }}{% endif %}</td>

@@ -5,8 +5,16 @@
   .rhead { display: flex; gap: 1.25rem; align-items: flex-end; margin-bottom: 1rem; }
   .rhead img { width: 160px; height: 160px; object-fit: cover; border-radius: 6px; background: #1d1b18; }
   .playall { font: inherit; padding: .45rem 1.1rem; border-radius: 6px; border: 1px solid #1a5fb4; background: #1a5fb4; color: #fff; cursor: pointer; }
-  .pt { font: inherit; border: none; background: none; color: #1a5fb4; cursor: pointer; padding: 0 .25rem; }
+  
   tr.now td { background: #f3f7fd; font-weight: 600; }
+  @media (max-width: 700px) {
+    .rhead { flex-wrap: wrap; align-items: flex-start; gap: .9rem; }
+    .rhead > div { flex: 1 1 180px; min-width: 0; }
+    .rhead img { width: 104px; height: 104px; }
+    .rhead h1 { font-size: 22px; }
+    .playall { padding: .6rem 1.2rem; font-size: 16px; }
+    .pick { width: 20px; height: 20px; }
+  }
 </style>
 <div class="rhead">
   {% if tracks %}<img src="/art/take/{{ tracks[0].take_id }}" alt="">{% endif %}
@@ -18,7 +26,7 @@
     <a class="muted" style="margin-left:.75rem" href="/releases/{{ release.id }}/play">Lyrics view</a>
   </div>
 </div>
-<table id="tracks">
+<table id="tracks" class="t-tracks">
   <tr><th></th><th></th><th>#</th><th>Song</th><th>Listed as</th><th>Length</th></tr>
   {% for t in tracks %}
   <tr data-pos="{{ t.position }}">
