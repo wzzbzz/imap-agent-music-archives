@@ -10,7 +10,7 @@
 </style>
 
 <h1>Radio</h1>
-<p class="muted">The player lives in the tray at the bottom of every page, so it keeps playing while you browse.</p>
+
 <div class="dial">
 {% for c in channels %}
   <button class="chan" data-slug="{{ c.slug }}"><b>{{ c.name }}</b><span class="prog">{{ c.program or 'No program' }}</span> <span class="muted">· {{ c.tracks }} tracks</span>
@@ -22,7 +22,7 @@
 // The radio page opens the tray fully and shows what's on each channel.
 // (On a first full load the tray's script comes after this one, so wait for it.)
 const boot = () => {
-Radio.open(true);
+Radio.open(true); Radio.dock(true);
 const mark = () => document.querySelectorAll('.chan').forEach(b => b.classList.toggle('on', b.dataset.slug === Radio.slug));
 const dial = list => list.forEach(c => { const el = document.getElementById('np-' + c.channel.slug); if (el) el.textContent = 'Now: ' + c.now.title; });
 document.querySelectorAll('.chan').forEach(b => b.onclick = () => { Radio.select(b.dataset.slug); mark(); });

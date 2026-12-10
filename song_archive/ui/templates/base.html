@@ -45,6 +45,17 @@
   #tray .live.off { background: #aaa; }
   #tray .deck { display: none; max-height: 62vh; overflow: auto; padding: 1rem 0 .5rem; border-bottom: 1px solid #eee; }
   #tray.open .deck { display: block; }
+  /* Docked: on the Radio page the player sits in the page as a card, controls on top, instead of floating over it. */
+  #tray.docked { position: static; display: flex; flex-direction: column; max-width: 960px; margin: 0 auto 1.5rem;
+                 border: 1px solid #e3e3e3; border-radius: 10px; box-shadow: none; overflow: hidden; }
+  body.has-dock { padding-bottom: 1rem; }
+  #tray.docked .inner { max-width: none; margin: 0; padding: 0 1.25rem; }
+  /* The deck already shows the song and the page has the dial: keep only the buttons, under the volume. */
+  #tray.docked .barline, #tray.docked .thumb, #tray.docked #r-select { display: none; }
+  #tray.docked .what { flex: none; } #tray.docked .what .s, #tray.docked #r-ttl { display: none; }
+  #tray.docked .row { height: auto; margin-top: .75rem; justify-content: flex-start; } #tray.docked .inner.bar { display: none; }
+  #tray.docked .deck { max-height: none; overflow: visible; border-bottom: none; display: block; }
+  #tray.docked #r-more { display: none; }
   #tray .top { display: flex; gap: 1.25rem; align-items: flex-start; } #tray .top .info { flex: 1; min-width: 0; }
   #tray .art { width: 200px; height: 200px; object-fit: cover; border-radius: 6px; background: #1d1b18; flex: none; }
   #tray .title { font-size: 22px; font-weight: 600; margin: .2rem 0 0; }
@@ -63,7 +74,7 @@
 <main id="main">{% block content %}{% endblock %}</main>
 
 <div id="tray">
-  <div class="inner">
+  <div class="inner big">
     <div class="deck">
       <div class="top"><img class="art" id="r-art" alt="">
         <div class="info">
@@ -74,12 +85,13 @@
           <div class="bigbar"><div id="r-bigprog"></div></div>
           <div class="times"><span id="r-elapsed">0:00</span><span id="r-left">0:00</span></div>
           <label class="muted">Volume <input id="r-vol" type="range" min="0" max="1" step="0.05" value="0.9"></label>
+          <div id="r-slot"></div>
         </div></div>
       <div class="lists"><div><b>Up next</b><ol id="r-next"></ol></div><div><b>Just played</b><ol id="r-prev"></ol></div></div>
     </div>
   </div>
   <div class="barline"><div id="r-prog"></div></div>
-  <div class="inner"><div class="row">
+  <div class="inner bar"><div class="row">
     <img class="thumb" id="r-thumb" alt="">
     <div class="what"><div class="t"><span class="live off" id="r-live">OFF AIR</span><span id="r-ttl">Radio</span></div>
       <div class="s" id="r-sub">&nbsp;</div></div>
@@ -178,6 +190,14 @@ window.Radio = (() => {
     queue = null; tray.classList.remove('queue'); $('r-back').hidden = $('r-next-btn').hidden = true;
     $('r-live').className = 'live off';
   }
+  // Dock the player into the page (Radio page) or float it at the bottom (everywhere else).
+  function dock(on = true) {
+    // The tray already follows <main> in the page, so docking is only CSS: moving it would stop the audio.
+    tray.classList.toggle('docked', on); document.body.classList.toggle('has-dock', on);
+    // The buttons move under the volume while docked (moving them is safe; only the audio must stay put).
+    const row = tray.querySelector('.row');
+    (on ? $('r-slot') : tray.querySelector('.inner.bar')).appendChild(row);
+  }
   function open(on = true) { tray.classList.toggle('open', on); $('r-more').textContent = on ? '▼' : '▲'; }
 
   audio.addEventListener('ended', () => queue ? step(1) : playing && tune());
@@ -227,7 +247,7 @@ window.Radio = (() => {
     fetchNow();
     document.dispatchEvent(new CustomEvent('radio:channels', {detail: channels}));
   });
-  return {select, tune, stop, open, playRelease, playList, get slug() { return slug; }, get channels() { return channels; },
+  return {select, tune, stop, open, dock, playRelease, playList, get slug() { return slug; }, get channels() { return channels; },
           get queue() { return queue && {id: queue.id, i: queue.i, position: queue.tracks[queue.i].position, take_id: queue.tracks[queue.i].take_id}; },
           get paused() { return audio.paused; }};
 })();
@@ -241,6 +261,7 @@ window.Radio = (() => {
     const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
     document.title = doc.title;
     const main = document.getElementById('main');
+    Radio.dock(false); Radio.open(false);
     main.replaceWith(doc.getElementById('main'));
     if (push) history.pushState(null, '', url);
     window.scrollTo(0, 0);
