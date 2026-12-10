@@ -49,10 +49,13 @@ sync "Front page (old one -> _backup/)" --backup --backup-dir="_backup/$stamp" "
 for d in songs releases data art; do
   sync "$d/" --delete --backup --backup-dir="../_backup/$stamp/$d" "$site/$d/" "$RADIO/$d/"
 done
+# On the server radio/archives is a symlink to the attached disk, and the server's rsync refuses to create new folders
+# through a symlink ("Too many levels of symbolic links"). So audio goes straight to the disk; it's the same place.
+AUDIO=${AUDIO:-${RADIO%%:*}:/mnt/volume_nyc1_01}   # the folder that holds archives/
 if [ -n "${VERBOSE:-}" ] && [ -z "$dry" ]; then
-  echo "== Audio the server lacks -> archives/"
-  rsync -avz --progress --ignore-existing --files-from="$site/audio_files.txt" "$here/.." "$RADIO/"
+  echo "== Audio the server lacks -> $AUDIO/archives/"
+  rsync -avz --progress --ignore-existing --files-from="$site/audio_files.txt" "$here/.." "$AUDIO/"
 else
-  sync "Audio the server lacks" --ignore-existing --files-from="$site/audio_files.txt" "$here/.." "$RADIO/"
+  sync "Audio the server lacks" --ignore-existing --files-from="$site/audio_files.txt" "$here/.." "$AUDIO/"
 fi
 [ -n "$dry" ] && echo "Dry run finished. Nothing was sent." || echo "Done. Backups of anything replaced: $RADIO/_backup/$stamp/"
