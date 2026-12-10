@@ -18,6 +18,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 site="$here/static_site"
 [ -f "$site/index.html" ] || { echo "No $site: run python3 export_static.py first" >&2; exit 1; }
 dry=${DRY_RUN:+--dry-run}
+# One SSH connection for all the steps below, so a password (if the server asks for one) is typed once.
+export RSYNC_RSH="ssh -o ControlMaster=auto -o ControlPath=$HOME/.ssh/cm-%r@%h:%p -o ControlPersist=120"
 stamp=$(date +%Y-%m-%d_%H%M%S)
 [ -n "$dry" ] && echo "(dry run: nothing is sent)"
 
