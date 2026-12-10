@@ -4,8 +4,8 @@
 Reads the running UI (localhost:8090) with the X-Static-Base header, so pages come out with public
 links, and writes plain files: no database or server code is needed where they are hosted.
 
-    python3 export_static.py                      # -> static_site/, for jackiepuppet.com/radio/new
-    python3 export_static.py --base /radio/new --out static_site
+    python3 export_static.py                      # -> static_site/, for jackiepuppet.com/radio/
+    python3 export_static.py --base /radio/new --out static_site   # or somewhere else
 
 What it writes (all under --out):
     index.html                    Jackie Puppet Radio (both channels, worked out "live" in the browser)
@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)          # email_archiving/, which holds archives/
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--base", default="/radio/new", help="the site's path on jackiepuppet.com")
+ap.add_argument("--base", default="/radio", help="the site's path on jackiepuppet.com")
 ap.add_argument("--audio-root", default="/radio/", help="URL folder that holds archives/... on jackiepuppet.com")
 ap.add_argument("--ui", default="http://localhost:8090")
 ap.add_argument("--out", default=os.path.join(HERE, "static_site"))
