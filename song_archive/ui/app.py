@@ -320,12 +320,67 @@ def on_air(slug, upcoming=5):
             break
         start += item["duration"]
     track = lambda i: {k: items[i % len(items)][k] for k in ("position", "title", "writers", "song_id", "take_id", "duration")} \
-        | {"audio_url": f"/audio/{items[i % len(items)]['take_id']}"}
+        | {"audio_url": f"/audio/{items[i % len(items)]['take_id']}",
+           "image_url": f"/art/take/{items[i % len(items)]['take_id']}"}
     return {"channel": {k: ch[k] for k in ("slug", "name", "description")},
             "server_time": now.isoformat(), "program_seconds": round(total), "tracks": len(items),
             "now": track(n) | {"offset": round(into - start, 2), "remaining": round(start + items[n]["duration"] - into, 2)},
             "next": [track(n + k) for k in range(1, upcoming + 1)],
             "previous": [track(n - k) for k in range(1, 4)]}
+
+
+# ---- Artwork: track image, else its release's, else its email's, else its collection's, else a default card ----
+
+import glob
+from fastapi.responses import Response
+
+COMPILATIONS = ("jp_songbook", "loose_sends", "strays", "brad_kleiman_2026")
+
+
+def archive_file(src, name):
+    if not src or not name:
+        return None
+    for rel in (f"archives/{src}/{name}", f"archives/{src}/images/{os.path.basename(name)}"):
+        path = os.path.realpath(os.path.join(ARCHIVE_ROOT, rel))
+        if path.startswith(ARCHIVE_ROOT + os.sep) and os.path.isfile(path):
+            return path
+    return None
+
+
+def take_art(take_id):
+    rows = q("""SELECT r.source_ref, rt.extra->>'track_image' AS track_image, r.image_path, r.collection_id
+                  FROM release_track rt JOIN release r ON r.id = rt.release_id JOIN collection c ON c.id = r.collection_id
+                 WHERE rt.take_id = %s
+                 ORDER BY c.slug = ANY(%s), r.released_on NULLS LAST""", take_id, list(COMPILATIONS))
+    for r in rows:                                   # the track's own image, then its release's
+        for name in (r["track_image"], r["image_path"]):
+            if (path := archive_file(r["source_ref"], name)):
+                return path
+    src = (one("SELECT source_ref FROM take WHERE id = %s", take_id)["source_ref"] or "")
+    if src.startswith("strays/"):                    # an image sent in the same email
+        year, uid = src.split("/")[1], src.split("/")[2].split("#")[0]
+        hits = sorted(glob.glob(os.path.join(ARCHIVE_ROOT, "archives/strays", year, "images", f"{uid}_*")))
+        if hits:
+            return hits[0]
+    for r in rows:                                   # any image from the same collection, newest first
+        for c in q("""SELECT source_ref, image_path FROM release WHERE collection_id = %s AND coalesce(image_path, '') <> ''
+                       ORDER BY released_on DESC NULLS LAST""", r["collection_id"]):
+            if (path := archive_file(c["source_ref"], c["image_path"])):
+                return path
+    return None
+
+
+DEFAULT_ART = """<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'><rect width='400' height='400' fill='#1d1b18'/>
+<circle cx='200' cy='200' r='150' fill='none' stroke='#f6f1e7' stroke-width='3' opacity='.25'/><circle cx='200' cy='200' r='110' fill='none' stroke='#f6f1e7' stroke-width='3' opacity='.18'/>
+<circle cx='200' cy='200' r='34' fill='#c01c28'/><text x='200' y='352' text-anchor='middle' font-family='Georgia,serif' font-size='26' fill='#f6f1e7'>Jackie Puppet</text></svg>"""
+
+
+@app.get("/art/take/{take_id}")
+def art_take(take_id: int):
+    path = take_art(take_id)
+    if path:
+        return FileResponse(path, headers={"Cache-Control": "public, max-age=3600"})
+    return Response(DEFAULT_ART, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=3600"})
 
 
 @app.get("/api/channels")
