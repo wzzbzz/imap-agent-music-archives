@@ -111,29 +111,16 @@ setInterval(() => {
   if (!playing && at >= state.now.duration) fetchNow();
 }, 500);
 
-// Each channel button updates the moment its song changes: refetch when the current track ends.
-const dialTimers = {};
-function showDial(c) {
-  const el = $('np-' + c.channel.slug); if (!el) return;
-  el.textContent = 'Now: ' + c.now.title + ' (' + fmt(c.now.remaining) + ' left)';
-  el.dataset.ends = performance.now() + c.now.remaining * 1000;
-  el.dataset.title = c.now.title;
-  clearTimeout(dialTimers[c.channel.slug]);
-  dialTimers[c.channel.slug] = setTimeout(() => refreshDial(c.channel.slug), c.now.remaining * 1000 + 300);
-}
-async function refreshDial(s) { showDial(await (await fetch(`/api/channels/${s}/now`)).json()); }
-// Count down the time left on each button every second.
-setInterval(() => document.querySelectorAll('.np[data-ends]').forEach(el =>
-  el.textContent = 'Now: ' + el.dataset.title + ' (' + fmt((el.dataset.ends - performance.now()) / 1000) + ' left)'), 1000);
-
-// Stay in step: every 20 s check the channel we're on; resync if we drifted or the track changed under us.
+// Stay in step: every 20 s check the channel; resync if we drifted or the track changed under us.
 setInterval(async () => {
+  const dial = await (await fetch('/api/channels')).json();
+  dial.forEach(c => { const el = $('np-' + c.channel.slug); if (el) el.textContent = 'Now: ' + c.now.title; });
   if (!playing) return;
   const before = state.now.take_id; await fetchNow();
   if (state.now.take_id !== before || Math.abs(audio.currentTime - liveOffset()) > 4) tune();
 }, 20000);
 
 if (slug) fetchNow();
-fetch('/api/channels').then(r => r.json()).then(d => d.forEach(showDial));
+fetch('/api/channels').then(r => r.json()).then(d => d.forEach(c => { const el = $('np-' + c.channel.slug); if (el) el.textContent = 'Now: ' + c.now.title; }));
 </script>
 {% endblock %}
