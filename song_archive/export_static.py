@@ -57,6 +57,7 @@ files["releases/index.html"] = text("/releases")
 
 channels = [c["channel"]["slug"] for c in json.loads(text("/api/channels"))]
 files["data/channels.json"] = json.dumps(channels)
+files["data/search.json"] = text("/api/search-index")
 for slug in channels:
     files[f"data/channels/{slug}.json"] = text(f"/api/channels/{slug}/program")
 

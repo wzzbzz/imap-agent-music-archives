@@ -38,6 +38,18 @@
   tr.now .pt { background: #1a5fb4; color: #fff; }
   body { padding-bottom: 110px; }
 
+  /* ---- Search box under the menu: titles first, then lyrics (like the old player.html) ---- */
+  #find { position: relative; margin: -.25rem 0 1rem; }
+  #find-input { font: inherit; width: 100%; box-sizing: border-box; padding: .5rem .75rem; border: 1px solid #ccc; border-radius: 8px; }
+  #find-input:focus { border-color: #1a5fb4; outline: none; }
+  #find-results { list-style: none; margin: 0; padding: 0; position: absolute; z-index: 45; top: calc(100% + .3rem); left: 0; right: 0;
+                  max-height: 60vh; overflow-y: auto; background: #fff; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+  #find-results li { display: flex; gap: .6rem; align-items: center; padding: .5rem .75rem; border-bottom: 1px solid #eee; cursor: pointer; }
+  #find-results li:last-child { border-bottom: none; } #find-results li:hover, #find-results li.sel { background: #f3f7fd; }
+  #find-results .txt { flex: 1; min-width: 0; } #find-results .t { font-weight: 600; } #find-results .r { font-size: .85rem; color: #666; }
+  #find-results .snip { display: block; font-size: .85rem; color: #555; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #find-results mark { background: #fff3a3; padding: 0; }
+
   /* ---- Radio tray: fixed at the bottom of every page, expands to the full deck ---- */
   #tray { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: #fff; border-top: 1px solid #ddd;
           box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
@@ -141,6 +153,7 @@
 <body>
 {% if static %}<nav><strong>Jackie Puppet</strong><a href="{{ base }}/">Radio</a><a href="{{ base }}/songs/">Songs</a><a href="{{ base }}/releases/">Releases</a></nav>
 {% else %}<nav><strong>Song archive</strong><a href="/me">Me</a><a href="/radio">Radio</a><a href="/">Songs</a><a href="/projects">Projects</a><a href="/people">People</a><a href="/releases">Releases</a><a href="/details">Themes &amp; places</a></nav>{% endif %}
+<div id="find"><input type="search" id="find-input" placeholder="Search songs: title or lyrics…" autocomplete="off" aria-label="Search songs"><ul id="find-results" hidden></ul></div>
 <main id="main">{% block content %}{% endblock %}</main>
 
 <div id="tray">
@@ -361,6 +374,60 @@ window.Radio = (() => {
   return {select, tune, stop, open, dock, playRelease, playList, get slug() { return slug; }, get channels() { return channels; },
           get queue() { return queue && {id: queue.id, i: queue.i, position: queue.tracks[queue.i].position, take_id: queue.tracks[queue.i].take_id}; },
           get paused() { return audio.paused; }};
+})();
+
+// ---- Search: one box on every page. Titles (and other titles) first, then lyrics, with a snippet of the line. ----
+(() => {
+  const input = document.getElementById('find-input'), list = document.getElementById('find-results');
+  let index = null, sel = -1;
+  const low = s => String(s || '').toLowerCase();
+  const esc = s => String(s || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const mark = (s, q) => { const i = low(s).indexOf(q); return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); };
+  const load = async () => index ??= await (await fetch(SITE.static ? `${SITE.base}/data/search.json` : '/api/search-index')).json();
+  function snippet(lyrics, q) {
+    const i = low(lyrics).indexOf(q); if (i < 0) return '';
+    const a = Math.max(0, i - 30), b = Math.min(lyrics.length, i + q.length + 40);
+    return (a ? '…' : '') + lyrics.slice(a, b).replace(/\s+/g, ' ').trim() + (b < lyrics.length ? '…' : '');
+  }
+  function search(q) {
+    const titles = [], lyrics = [];
+    for (const s of index) (low(s.title).includes(q) || low(s.alt).includes(q) ? titles : low(s.lyrics).includes(q) ? lyrics : []).push(s);
+    return titles.concat(lyrics);
+  }
+  function show() {
+    const q = low(input.value).trim();
+    if (!q || !index) { list.hidden = true; list.innerHTML = ''; return; }
+    const hits = search(q); sel = -1;
+    list.innerHTML = hits.length ? hits.slice(0, 30).map((s, i) => {
+      const byTitle = low(s.title).includes(q) || low(s.alt).includes(q);
+      return `<li data-i="${i}">${s.take_id ? `<button class="pt" data-play="${i}" title="Play">▶</button>` : '<span style="width:2rem"></span>'}
+        <span class="txt"><span class="t">${mark(s.title, q)}</span>${s.released_in ? ` <span class="r">· ${esc(s.released_in)}</span>` : ''}
+        ${!byTitle ? `<span class="snip">${mark(snippet(s.lyrics, q), q)}</span>` : (low(s.title).includes(q) ? '' : `<span class="snip">also “${mark(s.alt, q)}”</span>`)}</span></li>`;
+    }).join('') + (hits.length > 30 ? `<li class="r" style="cursor:default">${hits.length - 30} more… keep typing</li>` : '')
+      : '<li style="cursor:default">No matches.</li>';
+    list._hits = hits; list.hidden = false;
+  }
+  const close = () => { list.hidden = true; input.value = ''; list.innerHTML = ''; };
+  function open(i, play) {
+    const s = list._hits[i]; if (!s) return;
+    if (play) Radio.playList({id: 'search', name: 'Search', items: [{title: s.title, song_id: s.id, take_id: s.take_id, duration: s.duration || 0,
+                             image_url: s.image_url, audio_url: s.audio_url, released_in: s.released_in}]});
+    else { const a = document.createElement('a'); a.href = L('/songs/' + s.id); document.body.appendChild(a); a.click(); a.remove(); }
+    close();
+  }
+  input.addEventListener('focus', () => load().then(show));
+  input.addEventListener('input', () => load().then(show));
+  list.addEventListener('click', e => {
+    const p = e.target.closest('[data-play]'), li = e.target.closest('li[data-i]');
+    if (p) open(+p.dataset.play, true); else if (li) open(+li.dataset.i, false);
+  });
+  input.addEventListener('keydown', e => {
+    const items = [...list.querySelectorAll('li[data-i]')];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(items.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); items.forEach((li, i) => li.classList.toggle('sel', i === sel)); items[sel]?.scrollIntoView({block: 'nearest'}); }
+    else if (e.key === 'Enter' && items.length) { e.preventDefault(); open(sel < 0 ? 0 : sel, false); }
+    else if (e.key === 'Escape') close();
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('#find')) list.hidden = true; });
 })();
 
 // ---- Keep the radio playing between pages: load pages into <main> instead of reloading. ----

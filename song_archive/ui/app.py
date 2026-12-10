@@ -259,6 +259,29 @@ def audio(take_id: int):
 # ---- JSON API (read-only) --------------------------------------------------------------------
 # The start of a song-server API on this database: releases with playable tracks, and songs.
 
+@app.get("/api/search-index")
+def api_search_index():
+    """Everything the search box needs, in one file: titles, other titles, where each song first came out, lyrics,
+    and one playable take. The browser searches it (title first, then lyrics), like the old player.html."""
+    return q("""
+        SELECT s.id, s.title,
+               (SELECT string_agg(a.title, ' / ') FROM song_alt_title a WHERE a.song_id = s.id) AS alt,
+               (SELECT string_agg(v.lyrics, E'\n\n' ORDER BY v.id) FROM version v WHERE v.song_id = s.id AND v.lyrics <> '') AS lyrics,
+               rel.label AS released_in,
+               take.id AS take_id, take.duration_seconds::float AS duration,
+               CASE WHEN take.id IS NOT NULL THEN '/audio/' || take.id END AS audio_url,
+               CASE WHEN take.id IS NOT NULL THEN '/art/take/' || take.id END AS image_url
+          FROM song s
+          LEFT JOIN LATERAL (SELECT c.name || coalesce(' #' || r.number, ' ' || r.name, '') AS label
+                               FROM version v JOIN take t ON t.version_id = v.id JOIN release_track rt ON rt.take_id = t.id
+                               JOIN release r ON r.id = rt.release_id JOIN collection c ON c.id = r.collection_id
+                              WHERE v.song_id = s.id ORDER BY r.released_on NULLS LAST LIMIT 1) rel ON true
+          LEFT JOIN LATERAL (SELECT t.id, t.duration_seconds FROM version v JOIN take t ON t.version_id = v.id
+                              WHERE v.song_id = s.id AND t.audio_path IS NOT NULL
+                              ORDER BY t.recorded_on DESC NULLS LAST, t.id DESC LIMIT 1) take ON true
+         ORDER BY lower(s.title)""")
+
+
 @app.get("/api/releases")
 def api_releases():
     return q("""SELECT r.id, c.slug AS collection_slug, c.name AS collection, r.number, r.name, r.released_on,
