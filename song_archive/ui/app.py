@@ -296,6 +296,9 @@ def channel_program(slug):
     ch = one("SELECT id, slug, name, description, epoch FROM channel WHERE slug = %s", slug)
     items = q("""SELECT i.position, t.id AS take_id, t.duration_seconds::float AS duration,
                         coalesce(rt.title_as_listed, s.title) AS title, s.id AS song_id,
+                        coalesce(rel.released_on, em.sent_on, t.recorded_on)::text AS released_on,
+                        CASE WHEN rel.released_on IS NOT NULL THEN rel.label
+                             WHEN em.sent_on IS NOT NULL THEN 'emailed' END AS released_in,
                         (SELECT string_agg(DISTINCT coalesce(p.name, pr.name), ', ') FROM version_credit vc
                            LEFT JOIN person p ON p.id = vc.person_id LEFT JOIN project pr ON pr.id = vc.project_id
                           WHERE vc.version_id = v.id) AS writers
@@ -303,7 +306,17 @@ def channel_program(slug):
                    JOIN version v ON v.id = t.version_id JOIN song s ON s.id = v.song_id
                    LEFT JOIN LATERAL (SELECT title_as_listed FROM release_track WHERE take_id = t.id
                                        AND title_as_listed IS NOT NULL LIMIT 1) rt ON true
-                  WHERE i.channel_id = %s AND t.duration_seconds > 0 ORDER BY i.position""", ch["id"])
+                   -- First real release (not a compilation of older sends), else the email it came in, else the recording date.
+                   LEFT JOIN LATERAL (SELECT r.released_on, c.name || coalesce(' #' || r.number, '') ||
+                                             coalesce(': ' || nullif(r.name, c.name), '') AS label
+                                        FROM release_track x JOIN release r ON r.id = x.release_id
+                                        JOIN collection c ON c.id = r.collection_id
+                                       WHERE x.take_id = t.id AND c.slug <> ALL(%s) AND r.released_on IS NOT NULL
+                                       ORDER BY r.released_on LIMIT 1) rel ON true
+                   LEFT JOIN LATERAL (SELECT substring(x.notes FROM 'Sent (\d{4}-\d{2}-\d{2})')::date AS sent_on
+                                        FROM release_track x WHERE x.take_id = t.id AND x.notes ~ 'Sent \d{4}-\d{2}-\d{2}'
+                                       ORDER BY 1 LIMIT 1) em ON true
+                  WHERE i.channel_id = %s AND t.duration_seconds > 0 ORDER BY i.position""", list(COMPILATIONS), ch["id"])
     return ch, items
 
 
@@ -319,7 +332,7 @@ def on_air(slug, upcoming=5):
         if into < start + item["duration"]:
             break
         start += item["duration"]
-    track = lambda i: {k: items[i % len(items)][k] for k in ("position", "title", "writers", "song_id", "take_id", "duration")} \
+    track = lambda i: {k: items[i % len(items)][k] for k in ("position", "title", "writers", "song_id", "take_id", "duration", "released_on", "released_in")} \
         | {"audio_url": f"/audio/{items[i % len(items)]['take_id']}",
            "image_url": f"/art/take/{items[i % len(items)]['take_id']}"}
     return {"channel": {k: ch[k] for k in ("slug", "name", "description")},
