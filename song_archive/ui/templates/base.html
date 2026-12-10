@@ -84,7 +84,7 @@
     <div class="what"><div class="t"><span class="live off" id="r-live">OFF AIR</span><span id="r-ttl">Radio</span></div>
       <div class="s" id="r-sub">&nbsp;</div></div>
     <select id="r-select" aria-label="Channel"></select>
-    <button class="more" id="r-prev" hidden aria-label="Previous track">⏮</button>
+    <button class="more" id="r-back" hidden aria-label="Previous track">⏮</button>
     <button class="go" id="r-go">Tune in</button>
     <button class="more" id="r-next-btn" hidden aria-label="Next track">⏭</button>
     <button class="more" id="r-more" aria-label="Expand player">▲</button>
@@ -113,7 +113,7 @@ window.Radio = (() => {
   function render() {
     const n = state.now, chan = `${state.channel.name} · ${state.channel.program || ''}`;
     $('r-ttl').textContent = n.title;
-    $('r-sub').innerHTML = queue ? 'Playing ' + rel(n) + (n.writers ? ' · ' + esc(n.writers) : '') : esc(chan) + (n.released_in ? ' · ' + rel(n) : '');
+    $('r-sub').innerHTML = queue ? 'Playing ' + (n.released_in ? rel(n) : esc(queue.name)) + (n.writers ? ' · ' + esc(n.writers) : '') : esc(chan) + (n.released_in ? ' · ' + rel(n) : '');
     $('r-chan').textContent = chan;
     $('r-title').innerHTML = `<a href="/songs/${n.song_id}">${esc(n.title)}</a>`;
     $('r-writers').textContent = n.writers || '';
@@ -151,16 +151,18 @@ window.Radio = (() => {
     const tracks = r.tracks.filter(t => !only || only.includes(t.position));
     if (!tracks.length) return;
     const i = Math.max(0, start == null ? 0 : tracks.findIndex(t => t.position === start));
-    queue = {id, name: `${r.collection} ${r.number ?? r.name ?? ''}`.trim(), released_on: r.released_on, tracks, i};
-    playQueue();
+    const q = {id, name: `${r.collection} ${r.number ?? r.name ?? ''}`.trim(), released_on: r.released_on};
+    playList({id, name: q.name, items: tracks.map(t => ({...asItem(t, q), position: t.position}))}, i);
   }
+  // Any list of items (see asItem for the shape), e.g. a song's takes. list.id says what is playing, for highlights.
+  function playList(list, i = 0) { queue = {...list, tracks: list.items, i}; playQueue(); }
   function playQueue() {
-    const q = queue, items = q.tracks.map(t => asItem(t, q));
+    const q = queue, items = q.tracks;
     state = {channel: {name: 'Release', program: q.name}, now: {...items[q.i], offset: 0},
              next: items.slice(q.i + 1, q.i + 6), previous: items.slice(Math.max(0, q.i - 3), q.i).reverse()};
     playing = true; tray.classList.add('queue');
     $('r-live').textContent = `${q.i + 1}/${q.tracks.length}`; $('r-live').className = 'live rel';
-    $('r-go').textContent = 'Pause'; $('r-go').classList.add('on'); $('r-prev').hidden = $('r-next-btn').hidden = false;
+    $('r-go').textContent = 'Pause'; $('r-go').classList.add('on'); $('r-back').hidden = $('r-next-btn').hidden = false;
     audio.src = state.now.audio_url; audio.currentTime = 0; audio.play();
     render();
   }
@@ -173,7 +175,7 @@ window.Radio = (() => {
   }
   function leaveQueue() {
     if (!queue) return;
-    queue = null; tray.classList.remove('queue'); $('r-prev').hidden = $('r-next-btn').hidden = true;
+    queue = null; tray.classList.remove('queue'); $('r-back').hidden = $('r-next-btn').hidden = true;
     $('r-live').className = 'live off';
   }
   function open(on = true) { tray.classList.toggle('open', on); $('r-more').textContent = on ? '▼' : '▲'; }
@@ -189,7 +191,7 @@ window.Radio = (() => {
     if (e.target === audio) { document.querySelectorAll('main audio').forEach(x => x.pause()); return; }
     if (queue) { audio.pause(); $('r-go').textContent = 'Play'; } else if (playing) stop();
   }, true);
-  $('r-prev').onclick = () => step(audio.currentTime > 3 ? 0 : -1);
+  $('r-back').onclick = () => step(audio.currentTime > 3 ? 0 : -1);
   $('r-next-btn').onclick = () => step(1);
   document.querySelector('#tray .bigbar').onclick = e => {
     if (!queue || !audio.duration) return;
@@ -225,8 +227,9 @@ window.Radio = (() => {
     fetchNow();
     document.dispatchEvent(new CustomEvent('radio:channels', {detail: channels}));
   });
-  return {select, tune, stop, open, playRelease, get slug() { return slug; }, get channels() { return channels; },
-          get queue() { return queue && {id: queue.id, i: queue.i, position: queue.tracks[queue.i].position}; }};
+  return {select, tune, stop, open, playRelease, playList, get slug() { return slug; }, get channels() { return channels; },
+          get queue() { return queue && {id: queue.id, i: queue.i, position: queue.tracks[queue.i].position, take_id: queue.tracks[queue.i].take_id}; },
+          get paused() { return audio.paused; }};
 })();
 
 // ---- Keep the radio playing between pages: load pages into <main> instead of reloading. ----

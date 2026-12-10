@@ -83,7 +83,7 @@ def song(request: Request, song_id: int):
                                   FROM take_credit tc LEFT JOIN person p ON p.id = tc.person_id
                                   LEFT JOIN project pr ON pr.id = tc.project_id
                                  WHERE tc.take_id = %s ORDER BY tc.position NULLS LAST, 4""", t["id"])
-            t["releases"] = q("""SELECT r.id, c.name AS collection, r.number, r.name, rt.position
+            t["releases"] = q("""SELECT r.id, c.name AS collection, r.number, r.name, rt.position, r.released_on
                                    FROM release_track rt JOIN release r ON r.id = rt.release_id
                                    JOIN collection c ON c.id = r.collection_id
                                   WHERE rt.take_id = %s ORDER BY r.released_on NULLS LAST""", t["id"])
@@ -98,7 +98,26 @@ def song(request: Request, song_id: int):
         "themes": q("""SELECT t.id, t.name, pt.id AS parent_id, pt.name AS parent FROM song_theme st JOIN theme t ON t.id = st.theme_id
                         LEFT JOIN theme pt ON pt.id = t.parent_id WHERE st.song_id = %s ORDER BY t.name""", song_id),
     }
-    return page(request, "song.html", song=s, versions=versions, **details)
+    # For the header and the shared player.
+    writers = []
+    for v in versions:
+        for c in v["credits"]:
+            if c["name"] not in writers:
+                writers.append(c["name"])
+    takes = [t for v in versions for t in v["takes"]]
+    playable = [t for t in takes if t["audio_path"]]
+    first_rel = one("""SELECT r.id, r.released_on, c.name || coalesce(' #' || r.number, '') AS label
+                         FROM release_track rt JOIN release r ON r.id = rt.release_id JOIN collection c ON c.id = r.collection_id
+                         JOIN take t ON t.id = rt.take_id JOIN version v ON v.id = t.version_id
+                        WHERE v.song_id = %s AND r.released_on IS NOT NULL ORDER BY r.released_on LIMIT 1""", song_id)
+    player = [{"take_id": t["id"], "song_id": song_id, "title": s["title"] + (f" ({t['kind']})" if t["kind"] else ""),
+               "duration": float(t["duration_seconds"] or 0), "writers": ", ".join(writers),
+               "image_url": f"/art/take/{t['id']}", "audio_url": f"/audio/{t['id']}",
+               "released_on": str(t["releases"][0]["released_on"]) if t["releases"] and t["releases"][0].get("released_on") else None,
+               "released_in": f"{t['releases'][0]['collection']} #{t['releases'][0]['number'] or t['releases'][0]['name']}" if t["releases"] else None,
+               "release_id": t["releases"][0]["id"] if t["releases"] else None} for t in playable]
+    return page(request, "song.html", song=s, versions=versions, writers=writers, first_release=first_rel,
+                art_take=(playable or takes or [{"id": 0}])[0]["id"], player=player, **details)
 
 
 @app.get("/people")

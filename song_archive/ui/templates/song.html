@@ -2,7 +2,26 @@
 {% block title %}{{ song.title }}{% endblock %}
 {% macro person(c) %}<a href="{% if c.project_id %}/projects/{{ c.project_id }}{% else %}/people/{{ c.person_id }}{% endif %}">{{ c.name }}</a>{% if c.kind != 'human' %} <span class="tag {{ c.kind }}">{{ c.kind }}</span>{% endif %} <span class="muted">({{ c.role }})</span>{% endmacro %}
 {% block content %}
-<h1>{{ song.title }}</h1>
+<style>
+  .shead { display: flex; gap: 1.25rem; align-items: flex-end; margin-bottom: 1rem; }
+  .shead img { width: 180px; height: 180px; object-fit: cover; border-radius: 6px; background: #1d1b18; flex: none; }
+  .shead h1 { margin: 0; } .shead .by { font-size: 17px; margin: .15rem 0; }
+  .playbtn { font: inherit; padding: .45rem 1.1rem; border-radius: 6px; border: 1px solid #1a5fb4; background: #1a5fb4; color: #fff; cursor: pointer; }
+  .playbtn.alt { background: #fff; color: #1a5fb4; }
+  .pt { font: inherit; border: 1px solid #ccd; border-radius: 50%; width: 28px; height: 28px; background: #fff; color: #1a5fb4; cursor: pointer; }
+  tr.now td { background: #f3f7fd; } tr.now .pt { background: #1a5fb4; color: #fff; }
+  .lyr-wrap { display: grid; grid-template-columns: minmax(0, 1fr); }
+</style>
+<div class="shead">
+  <img src="/art/take/{{ art_take }}" alt="">
+  <div>
+    <h1>{{ song.title }}</h1>
+    {% if writers %}<div class="by">{{ writers|join(', ') }}</div>{% endif %}
+    <div class="muted">{% if first_release %}First released {{ first_release.released_on }} on <a href="/releases/{{ first_release.id }}">{{ first_release.label }}</a> · {% endif %}{{ versions|length }} version{{ 's' if versions|length != 1 }} · {{ player|length }} playable take{{ 's' if player|length != 1 }}</div>
+    {% if player %}<p style="margin:.75rem 0 0"><button class="playbtn" id="playsong">▶ Play</button>
+      {% if player|length > 1 %}<button class="playbtn alt" id="playall">Play all {{ player|length }} takes</button>{% endif %}</p>{% endif %}
+  </div>
+</div>
 {% if song.notes %}<p>{{ song.notes }}</p>{% endif %}
 {% macro chips(items, key) %}{% for x in items %}<span class="tag">{% if x.parent %}<a href="/?{{ key }}={{ x.parent_id }}">{{ x.parent }}</a> › {% endif %}<a href="/?{{ key }}={{ x.id }}">{{ x.name }}</a></span> {% endfor %}{% endmacro %}
 <table class="details">
@@ -20,13 +39,13 @@
     {% if v.date_written %}<span class="muted">· written {{ v.date_written }}</span>{% endif %}</p>
   {% if v.credits_as_written %}<p><b>Credits as written</b></p><pre class="lyrics">{{ v.credits_as_written }}</pre>{% endif %}
   {% if v.notes %}<p class="muted">{{ v.notes }}</p>{% endif %}
-  {% if v.lyrics %}<details><summary>Lyrics</summary><pre class="lyrics">{{ v.lyrics }}</pre></details>{% endif %}
+  {% if v.lyrics %}<details{% if versions|length == 1 %} open{% endif %}><summary>Lyrics</summary><pre class="lyrics">{{ v.lyrics }}</pre></details>{% endif %}
   <h3>Takes</h3>
   {% if v.takes %}
   <table>
-    <tr><th>#</th><th>Kind</th><th>Length</th><th>Audio</th><th>Credits</th><th>Released on</th></tr>
+    <tr><th></th><th>Kind</th><th>Length</th><th>File</th><th>Credits</th><th>Released on</th></tr>
     {% for t in v.takes %}
-    <tr><td>{{ t.id }}</td><td>{{ t.kind or '' }}</td><td>{% if t.duration_seconds %}{{ (t.duration_seconds // 60)|int }}:{{ '%02d'|format((t.duration_seconds % 60)|int) }}{% endif %}</td><td class="muted">{% if t.audio_path %}<audio controls preload="none" src="/audio/{{ t.id }}"></audio><br>{% endif %}{{ (t.audio_path or '').split('/')[-1] }}{% if t.notes %}<br>{{ t.notes }}{% endif %}</td>
+    <tr data-take="{{ t.id }}"><td>{% if t.audio_path %}<button class="pt" data-take="{{ t.id }}" title="Play take {{ t.id }}">▶</button>{% endif %}</td><td>{{ t.kind or '' }}</td><td>{% if t.duration_seconds %}{{ (t.duration_seconds // 60)|int }}:{{ '%02d'|format((t.duration_seconds % 60)|int) }}{% endif %}</td><td class="muted">{{ (t.audio_path or '').split('/')[-1] }}{% if t.notes %}<br>{{ t.notes }}{% endif %}</td>
       <td>{% for c in t.credits %}{{ person(c) }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
       <td>{% for r in t.releases %}<a href="/releases/{{ r.id }}">{{ r.collection }} {{ r.number or r.name }}</a> #{{ r.position }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>
     {% endfor %}
@@ -34,4 +53,37 @@
   {% else %}<p class="muted">No takes.</p>{% endif %}
 </section>
 {% else %}<div class="empty">No versions.</div>{% endfor %}
+<script>
+{
+const boot = () => {
+  const id = 'song:{{ song.id }}', items = {{ player|tojson }}, list = {id, name: {{ song.title|tojson }}, items};
+  const at = take => Math.max(0, items.findIndex(t => t.take_id === take));
+  const playing = () => Radio.queue && Radio.queue.id === id;
+  const one = document.getElementById('playsong'), all = document.getElementById('playall');
+  // ▶ Play: the take first released (or first listed); press again to pause or resume.
+  if (one) one.onclick = () => playing() ? document.getElementById('r-go').click() : Radio.playList({...list, items: [items[0]]});
+  if (all) all.onclick = () => Radio.playList(list, 0);
+  document.querySelectorAll('.pt').forEach(b => b.onclick = () => {
+    const take = +b.dataset.take;
+    if (playing() && Radio.queue.take_id === take) document.getElementById('r-go').click();
+    else Radio.playList(list, at(take));
+  });
+  const mark = () => {
+    const q = playing() ? Radio.queue : null;
+    document.querySelectorAll('tr[data-take]').forEach(r => {
+      const on = !!q && q.take_id === +r.dataset.take; r.classList.toggle('now', on);
+      const b = r.querySelector('.pt'); if (b) b.textContent = on && !Radio.paused ? '❚❚' : '▶';
+    });
+    if (one) one.textContent = q && !Radio.paused ? '❚❚ Pause' : '▶ Play';
+  };
+  mark();
+  document.removeEventListener('radio:state', window._songMark); window._songMark = mark;
+  document.addEventListener('radio:state', mark);
+  const a = document.getElementById('r-audio');
+  a.removeEventListener('play', window._songMarkA); a.removeEventListener('pause', window._songMarkA);
+  window._songMarkA = mark; a.addEventListener('play', mark); a.addEventListener('pause', mark);
+};
+window.Radio ? boot() : document.addEventListener('DOMContentLoaded', boot);
+}
+</script>
 {% endblock %}
