@@ -28,6 +28,7 @@ ap.add_argument("--base", default="/radio", help="the site's path on jackiepuppe
 ap.add_argument("--audio-root", default="/radio/", help="URL folder that holds archives/... on jackiepuppet.com")
 ap.add_argument("--ui", default="http://localhost:8090")
 ap.add_argument("--out", default=os.path.join(HERE, "static_site"))
+ap.add_argument("--verbose", "-v", action="store_true", help="show progress while building")
 args = ap.parse_args()
 BASE = args.base.rstrip("/")
 
@@ -72,9 +73,10 @@ for rid in release_ids:
 song_ids = sorted({int(i) for i in re.findall(r'href="/songs/(\d+)"', songs_html)})
 for n, sid in enumerate(song_ids, 1):
     files[f"songs/{sid}/index.html"] = text(f"/songs/{sid}")
-    if n % 200 == 0:
+    if args.verbose and n % 200 == 0:
         print(f"  songs {n}/{len(song_ids)}", file=sys.stderr)
-print(f"pages: {len(song_ids)} songs, {len(release_ids)} releases, {len(channels)} channels", file=sys.stderr)
+log = (lambda *a, **k: print(*a, **k)) if args.verbose else (lambda *a, **k: None)
+log(f"pages: {len(song_ids)} songs, {len(release_ids)} releases, {len(channels)} channels", file=sys.stderr)
 
 # ---- Audio: /audio/<take> -> the MP3's place on jackiepuppet.com ----
 audio = {int(i): p for i, p in psql("SELECT id, audio_path FROM take WHERE audio_path IS NOT NULL")}
@@ -118,7 +120,7 @@ for tid in takes_with_art:
                 name = f"{h}.jpg"
         by_hash[h] = name
     art[tid] = f"{BASE}/art/{by_hash[h]}"
-print(f"art: {len(by_hash)} images for {len(art)} takes", file=sys.stderr)
+log(f"art: {len(by_hash)} images for {len(art)} takes", file=sys.stderr)
 
 # ---- Rewrite links and write everything out ----
 def rewrite(body):
