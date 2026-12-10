@@ -53,15 +53,12 @@
   #tray .deck { display: none; max-height: 62vh; overflow: auto; padding: 1rem 0 .5rem; border-bottom: 1px solid #eee; }
   #tray.open .deck { display: block; }
   /* Docked: on the Radio page the player sits in the page as a card, controls on top, instead of floating over it. */
-  #tray.docked { position: static; display: flex; flex-direction: column; max-width: 1100px; margin: 0 auto 1.5rem;
-                 border: 1px solid #e3e3e3; border-radius: 10px; box-shadow: none; overflow: hidden; }
-  body.has-dock { padding-bottom: 1rem; }
-  #tray.docked .inner { max-width: none; margin: 0; padding: 0 1.25rem; }
-  /* The deck already shows the song and the page has the dial: keep only the buttons, under the volume. */
-  #tray.docked .barline, #tray.docked .thumb, #tray.docked #r-select { display: none; }
-  #tray.docked .what { flex: none; } #tray.docked .what .s, #tray.docked #r-ttl { display: none; }
-  #tray.docked .row { height: auto; margin-top: .75rem; justify-content: flex-start; } #tray.docked .inner.bar { display: none; }
+  /* Docked (Radio page): the full player sits in the page as a card, and the usual bar stays pinned at the bottom. */
+  #tray.docked { position: static; max-width: 1100px; margin: 0 auto 1.5rem; border: 1px solid #e3e3e3; border-radius: 10px; box-shadow: none; }
+  #tray.docked .inner.big { max-width: none; margin: 0; padding: 0 1.25rem; }
   #tray.docked .deck { max-height: none; overflow: visible; border-bottom: none; display: block; }
+  #tray.docked .barline, #tray.docked .inner.bar { position: fixed; left: 0; right: 0; z-index: 50; background: #fff; }
+  #tray.docked .barline { bottom: 76px; } #tray.docked .inner.bar { bottom: 0; max-width: none; padding: 0 max(1.5rem, calc((100vw - 1100px) / 2 + 1.5rem)); box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
   #tray.docked #r-more { display: none; }
   #tray .top { display: flex; gap: 1.25rem; align-items: flex-start; } #tray .top .info { flex: 1; min-width: 0; }
   #tray .art { width: 200px; height: 200px; object-fit: cover; border-radius: 6px; background: #1d1b18; flex: none; }
@@ -123,10 +120,9 @@
     #tray .art { width: 112px; height: 112px; }
     #tray .title { font-size: 1.267rem; line-height: 1.25; }
     #tray.docked .top { flex-wrap: wrap; } #tray.docked .top .info { flex-basis: 150px; }
+    #tray.docked .barline { bottom: 70px; } #tray.docked .inner.bar { padding: 0 .75rem; }
     #tray .lists { grid-template-columns: 1fr; gap: .75rem; }
     #tray.docked { margin: 0 -.9rem 1rem; border-radius: 0; border-left: none; border-right: none; }
-    #tray.docked .row { height: auto; }
-    #tray.docked .go { padding: .55rem 1.4rem; font-size: 1.133rem; }
   }
 </style>
 </head>
@@ -146,7 +142,6 @@
           <div class="bigbar"><div id="r-bigprog"></div></div>
           <div class="times"><span id="r-elapsed">0:00</span><span id="r-left">0:00</span></div>
           <label class="muted vol">Volume <input id="r-vol" type="range" min="0" max="1" step="0.05" value="0.9"></label>
-          <div id="r-slot"></div>
         </div></div>
       <div class="lists"><div><b>Up next</b><ol id="r-next"></ol></div><div><b>Just played</b><ol id="r-prev"></ol></div></div>
     </div>
@@ -259,9 +254,6 @@ window.Radio = (() => {
   function dock(on = true) {
     // The tray already follows <main> in the page, so docking is only CSS: moving it would stop the audio.
     tray.classList.toggle('docked', on); document.body.classList.toggle('has-dock', on);
-    // The buttons move under the volume while docked (moving them is safe; only the audio must stay put).
-    const row = tray.querySelector('.row');
-    (on ? $('r-slot') : tray.querySelector('.inner.bar')).appendChild(row);
   }
   function open(on = true) { tray.classList.toggle('open', on); $('r-more').textContent = on ? '▼' : '▲'; }
 
