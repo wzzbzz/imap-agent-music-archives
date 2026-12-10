@@ -74,6 +74,8 @@
   #tray .lists ol { padding-left: 1.25rem; margin: .25rem 0; } #tray .lists li { margin: .15rem 0; }
   #tray .lists li img { width: 26px; height: 26px; object-fit: cover; border-radius: 3px; vertical-align: middle; margin-right: .4rem; }
 
+  /* Very narrow phones (iPhone SE): give the song title the room. */
+  @media (max-width: 360px) { #tray .thumb { display: none; } #tray .live { display: none; } #tray .go { padding: .45rem .6rem; } }
   /* Phones set volume with their own buttons; the page can't change it. */
   @media (pointer: coarse) { #tray .vol { display: none; } }
   /* ---- Phones ---- */
