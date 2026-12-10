@@ -284,3 +284,64 @@ def play(request: Request, release_id: int):
     r = one("""SELECT r.id, c.name AS collection, r.number, r.name FROM release r
                  JOIN collection c ON c.id = r.collection_id WHERE r.id = %s""", release_id)
     return page(request, "play.html", release=r)
+
+
+# ---- Radio: channels that play as if live ------------------------------------------------------
+# Every listener hears the same moment: position in the loop = (now - epoch) mod program length.
+
+from datetime import datetime, timezone
+
+
+def channel_program(slug):
+    ch = one("SELECT id, slug, name, description, epoch FROM channel WHERE slug = %s", slug)
+    items = q("""SELECT i.position, t.id AS take_id, t.duration_seconds::float AS duration,
+                        coalesce(rt.title_as_listed, s.title) AS title, s.id AS song_id,
+                        (SELECT string_agg(DISTINCT coalesce(p.name, pr.name), ', ') FROM version_credit vc
+                           LEFT JOIN person p ON p.id = vc.person_id LEFT JOIN project pr ON pr.id = vc.project_id
+                          WHERE vc.version_id = v.id) AS writers
+                   FROM channel_item i JOIN take t ON t.id = i.take_id
+                   JOIN version v ON v.id = t.version_id JOIN song s ON s.id = v.song_id
+                   LEFT JOIN LATERAL (SELECT title_as_listed FROM release_track WHERE take_id = t.id
+                                       AND title_as_listed IS NOT NULL LIMIT 1) rt ON true
+                  WHERE i.channel_id = %s AND t.duration_seconds > 0 ORDER BY i.position""", ch["id"])
+    return ch, items
+
+
+def on_air(slug, upcoming=5):
+    ch, items = channel_program(slug)
+    if not items:
+        raise HTTPException(404, "channel has no playable tracks")
+    total = sum(i["duration"] for i in items)
+    now = datetime.now(timezone.utc)
+    into = (now - ch["epoch"]).total_seconds() % total
+    start = 0.0
+    for n, item in enumerate(items):
+        if into < start + item["duration"]:
+            break
+        start += item["duration"]
+    track = lambda i: {k: items[i % len(items)][k] for k in ("position", "title", "writers", "song_id", "take_id", "duration")} \
+        | {"audio_url": f"/audio/{items[i % len(items)]['take_id']}"}
+    return {"channel": {k: ch[k] for k in ("slug", "name", "description")},
+            "server_time": now.isoformat(), "program_seconds": round(total), "tracks": len(items),
+            "now": track(n) | {"offset": round(into - start, 2), "remaining": round(start + items[n]["duration"] - into, 2)},
+            "next": [track(n + k) for k in range(1, upcoming + 1)],
+            "previous": [track(n - k) for k in range(1, 4)]}
+
+
+@app.get("/api/channels")
+def api_channels():
+    chans = q("SELECT slug FROM channel ORDER BY position, name")
+    return [on_air(c["slug"], upcoming=1) for c in chans]
+
+
+@app.get("/api/channels/{slug}/now")
+def api_channel_now(slug: str):
+    return on_air(slug)
+
+
+@app.get("/radio")
+def radio(request: Request):
+    chans = q("""SELECT c.slug, c.name, c.description, count(i.*) AS tracks
+                   FROM channel c LEFT JOIN channel_item i ON i.channel_id = c.id
+                  GROUP BY c.id ORDER BY c.position, c.name""")
+    return page(request, "radio.html", channels=chans)
