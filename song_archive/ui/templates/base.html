@@ -377,7 +377,7 @@ window.Radio = (() => {
     fetchNow();
     document.dispatchEvent(new CustomEvent('radio:channels', {detail: channels}));
   });
-  return {select, tune, stop, open, dock, playRelease, playList, get slug() { return slug; }, get channels() { return channels; },
+  return {select, tune, stop, open, dock, playRelease, playList, nowOf: s => getNow(s), get slug() { return slug; }, get channels() { return channels; },
           get queue() { return queue && {id: queue.id, i: queue.i, position: queue.tracks[queue.i].position, take_id: queue.tracks[queue.i].take_id}; },
           get paused() { return audio.paused; }};
 })();

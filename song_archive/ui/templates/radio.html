@@ -26,7 +26,12 @@
 const boot = () => {
 Radio.open(true); Radio.dock(true);
 const mark = () => document.querySelectorAll('.chan').forEach(b => b.classList.toggle('on', b.dataset.slug === Radio.slug));
-const dial = list => list.forEach(c => { const el = document.getElementById('np-' + c.channel.slug); if (el) el.textContent = 'Now: ' + c.now.title; });
+const dial = list => {
+  list.forEach(c => { const el = document.getElementById('np-' + c.channel.slug); if (el) el.textContent = 'Now: ' + c.now.title; });
+  // A button whose channel isn't in the list yet (e.g. an older copy of it): ask that channel directly.
+  document.querySelectorAll('.chan').forEach(b => { if (!list.some(c => c.channel.slug === b.dataset.slug))
+    Radio.nowOf(b.dataset.slug).then(c => { document.getElementById('np-' + b.dataset.slug).textContent = 'Now: ' + c.now.title; }).catch(() => {}); });
+};
 document.querySelectorAll('.chan').forEach(b => b.onclick = () => { Radio.select(b.dataset.slug); mark(); });
 const wanted = new URLSearchParams(location.search).get('channel');
 if (wanted && wanted !== Radio.slug) Radio.select(wanted);
