@@ -207,7 +207,7 @@ window.Radio = (() => {
   // ---- Static site: the same "what's on now" the server computes, worked out here from the whole program. ----
   const programs = {};
   async function program(s) {
-    return programs[s] ??= await (await fetch(`${SITE.base}/data/channels/${s}.json`)).json();
+    return programs[s] ??= await (await fetch(`${SITE.base}/data/channels/${s}.json`, {cache: 'no-cache'})).json();
   }
   function onAir(p, upcoming = 5) {
     const items = p.tracks, total = items.reduce((a, t) => a + t.duration, 0);
@@ -222,7 +222,7 @@ window.Radio = (() => {
   const getNow = async s => SITE.static ? onAir(await program(s)) : (await fetch(`/api/channels/${s}/now`)).json();
   async function getChannels() {
     if (!SITE.static) return (await fetch('/api/channels')).json();
-    const list = await (await fetch(`${SITE.base}/data/channels.json`)).json();
+    const list = await (await fetch(`${SITE.base}/data/channels.json`, {cache: 'no-cache'})).json();
     return Promise.all(list.map(async c => onAir(await program(c), 1)));
   }
 
@@ -273,7 +273,7 @@ window.Radio = (() => {
                              released_in: q.name, release_id: q.id, audio_url: t.audio_url});
   // only: the release positions to play (all when omitted); start: the release position to begin at.
   async function playRelease(id, start = null, only = null) {
-    const r = await (await fetch(SITE.static ? `${SITE.base}/data/releases/${id}.json` : `/api/releases/${id}`)).json();
+    const r = await (await fetch(SITE.static ? `${SITE.base}/data/releases/${id}.json` : `/api/releases/${id}`, {cache: 'no-cache'})).json();
     const tracks = r.tracks.filter(t => !only || only.includes(t.position));
     if (!tracks.length) return;
     const i = Math.max(0, start == null ? 0 : tracks.findIndex(t => t.position === start));
@@ -384,7 +384,7 @@ window.Radio = (() => {
   const low = s => String(s || '').toLowerCase();
   const esc = s => String(s || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const mark = (s, q) => { const i = low(s).indexOf(q); return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); };
-  const load = async () => index ??= await (await fetch(SITE.static ? `${SITE.base}/data/search.json` : '/api/search-index')).json();
+  const load = async () => index ??= await (await fetch(SITE.static ? `${SITE.base}/data/search.json` : '/api/search-index', {cache: 'no-cache'})).json();
   function snippet(lyrics, q) {
     const i = low(lyrics).indexOf(q); if (i < 0) return '';
     const a = Math.max(0, i - 30), b = Math.min(lyrics.length, i + q.length + 40);
