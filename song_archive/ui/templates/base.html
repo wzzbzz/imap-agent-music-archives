@@ -356,8 +356,13 @@ window.Radio = (() => {
   }, 500);
 
   // Every 20 s: refresh the channel list and stay in step with the live clock.
+  // The dropdown follows the channel list, so a channel added while the page is open shows up.
+  function fillSelect(list) {
+    const html = list.map(c => `<option value="${c.channel.slug}">${esc(c.channel.name)}: ${esc(c.channel.program || '')}</option>`).join('');
+    if ($('r-select').innerHTML !== html) { $('r-select').innerHTML = html; $('r-select').value = slug; }
+  }
   async function poll() {
-    channels = await getChannels();
+    channels = await getChannels(); fillSelect(channels);
     document.dispatchEvent(new CustomEvent('radio:channels', {detail: channels}));
     if (!playing || queue) return;
     const before = state.now.take_id; await fetchNow();
@@ -367,7 +372,7 @@ window.Radio = (() => {
 
   getChannels().then(list => {
     channels = list;
-    $('r-select').innerHTML = list.map(c => `<option value="${c.channel.slug}">${esc(c.channel.name)}: ${esc(c.channel.program || '')}</option>`).join('');
+    fillSelect(list);
     if (!list.some(c => c.channel.slug === slug)) slug = list.length ? list[0].channel.slug : '';
     fetchNow();
     document.dispatchEvent(new CustomEvent('radio:channels', {detail: channels}));
