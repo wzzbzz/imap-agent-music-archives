@@ -143,6 +143,12 @@ for rel, body in files.items():
     with open(path, "w") as f:
         f.write(rewrite(body))
 
+# Tell browsers to re-check the site's data and pages on each visit (cheap: Apache answers "not modified"),
+# so a publish shows up at once instead of after the browser's own guess at how long to keep old copies.
+for d in ("data", "songs", "releases", "collections"):
+    with open(os.path.join(args.out, d, ".htaccess"), "w") as f:
+        f.write('<IfModule mod_headers.c>\n  <FilesMatch "\\.(json|html)$">\n    Header set Cache-Control "no-cache"\n  </FilesMatch>\n</IfModule>\n')
+
 with open(os.path.join(args.out, "audio_files.txt"), "w") as f:
     f.write("\n".join(sorted(used_audio)) + "\n")
 missing = [p for p in sorted(used_audio) if not os.path.isfile(os.path.join(REPO, p))]
