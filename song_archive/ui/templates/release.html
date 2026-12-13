@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ release.collection }} {{ release.number or release.name }}{% endblock %}
+{% block og_title %}{{ release.collection }} {{ ('#' ~ release.number) if release.number is not none else release.name }}{% endblock %}
+{% block og_desc %}{{ tracks|length }} tracks{% if release.released_on %}, released {{ release.released_on.strftime('%b %-d, %Y') }}{% endif %}: {{ tracks[:4]|map(attribute='title')|join(', ') }}{% if tracks|length > 4 %}…{% endif %}{% endblock %}
+{% block og_image %}{% if tracks %}<meta property="og:image" content="https://jackiepuppet.com/art/take/{{ tracks[0].take_id }}">{% endif %}{% endblock %}
 {% block content %}
 <style>
   .rhead { display: flex; gap: 1.25rem; align-items: flex-end; margin-bottom: 1rem; }
@@ -22,6 +25,7 @@
     <h1 style="margin:0"><a href="/collections/{{ release.collection_slug }}" style="color:inherit">{{ release.collection }}</a> {{ release.number or release.name }}</h1>
     <p class="muted" style="margin:.25rem 0 .75rem">{% if release.released_on %}{{ release.released_on }} · {% endif %}{{ tracks|length }} tracks{% set total = tracks|sum(attribute='duration') %}{% if total %} · {{ (total // 60)|int }} min{% endif %}</p>
     <button class="playall" id="playall">▶ Play this release</button>
+    <button class="share" data-share="/releases/{{ release.id }}" data-title="{{ release.collection }} {{ ('#' ~ release.number) if release.number is not none else release.name }}">Share</button>
     <span class="muted" style="margin-left:.5rem"><a href="#" id="all">all</a> · <a href="#" id="none">none</a></span>
     {% if not static %}<a class="muted" style="margin-left:.75rem" href="/releases/{{ release.id }}/play">Lyrics view</a>{% endif %}
   </div>

@@ -6,12 +6,22 @@
 <title>{% block title %}{{ "Jackie Puppet" if static else "Song archive" }}{% endblock %}{{ " · Jackie Puppet" if static and self.title() and self.title() != "Jackie Puppet" else "" }}</title>
 {% if static %}<script>if (location.protocol === 'http:' && /(^|\.)jackiepuppet\.com$/.test(location.hostname)) location.replace('https://' + location.host + location.pathname + location.search + location.hash);</script>
 <link rel="icon" href="/radio/favicon.ico">
-<meta name="description" content="Jackie Puppet Radio: songs, sounds and stories from the Jackie Puppet universe, on the air all day.">
-<meta property="og:type" content="website"><meta property="og:title" content="Jackie Puppet Radio">
-<meta property="og:description" content="Songs, sounds and stories from the Jackie Puppet universe, on the air all day.">
-<meta property="og:image" content="https://www.jackiepuppet.com/radio/images/sonic-twist-radio-og-letterbox.png">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">{% endif %}
+{# Link previews (iMessage, Slack, Facebook...): pages fill these blocks with their own title, text and cover. #}
+<meta name="description" content="{% block og_desc %}Songs, sounds and stories from the Jackie Puppet universe, on the air all day.{% endblock %}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Jackie Puppet Radio">
+<meta property="og:title" content="{% block og_title %}Jackie Puppet Radio{% endblock %}">
+<meta property="og:description" content="{{ self.og_desc() }}">
+{% block og_image %}<meta property="og:image" content="https://www.jackiepuppet.com/radio/images/sonic-twist-radio-og-letterbox.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">{% endblock %}
+<meta name="twitter:card" content="summary_large_image">{% endif %}
 <style>
+  /* Share buttons and the "link copied" note */
+  .share { font: inherit; font-size: .9rem; padding: .3rem .8rem; border-radius: 6px; border: 1px solid #bbb; background: #fff; color: #333; cursor: pointer; }
+  .share:hover { border-color: #1a5fb4; color: #1a5fb4; }
+  .sharelinks { font-size: .9rem; margin-top: .35rem; } .sharelinks a { cursor: pointer; }
+  #toast { position: fixed; left: 50%; bottom: 6rem; transform: translateX(-50%); background: #1d1d1d; color: #fff; padding: .5rem 1rem; border-radius: 8px;
+           font-size: .95rem; z-index: 100; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: .95; }
   /* All type is in rem: change this one number to scale the whole site. */
   html { font-size: 18px; }
   body { font: 1.0rem/1.5 -apple-system, system-ui, sans-serif; max-width: 1100px; margin: 0 auto; padding: 1rem 1.5rem; color: #1d1d1d; }
@@ -166,6 +176,7 @@
           <div class="title" id="r-title">&nbsp;</div>
           <div class="muted" id="r-writers">&nbsp;</div>
           <div class="muted" id="r-released">&nbsp;</div>
+          <div class="muted sharelinks">Share: <a id="r-share-song">this song</a><span id="r-share-chan-wrap"> · <a id="r-share-chan">this channel</a></span></div>
           <div class="bigbar"><div id="r-bigprog"></div></div>
           <div class="times"><span id="r-elapsed">0:00</span><span id="r-left">0:00</span></div>
           <div class="cardctl"><button class="go big" id="r-go2">Tune in</button>
@@ -192,6 +203,29 @@
 // Where pages and data live. On the static public site, pages are folders under SITE.base and data is in JSON files.
 window.SITE = {static: {{ 'true' if static else 'false' }}, base: {{ base|tojson }}};
 const L = p => SITE.static ? SITE.base + p + '/' : p;   // link to a page, e.g. L('/songs/12')
+const chanLink = s => (SITE.static ? SITE.base + '/' : '/radio') + '?channel=' + encodeURIComponent(s);
+
+// ---- Sharing: the phone's share sheet where there is one, otherwise copy the link. ----
+function toast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
+}
+async function share(path, title) {
+  const url = new URL(path, location.href).href;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({title, url}); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  catch { prompt('Copy this link:', url); }
+}
+// Any element with data-share="/songs/12" (a page path) or data-share-channel="channel-3" shares that page.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-share], [data-share-channel]'); if (!b) return;
+  e.preventDefault();
+  if (b.dataset.shareChannel) share(chanLink(b.dataset.shareChannel), b.dataset.title || 'Jackie Puppet Radio');
+  else share(L(b.dataset.share), b.dataset.title || document.title);
+});
 // ---- Radio: one player for the whole site. Channels play as if live: everyone hears the same moment. ----
 window.Radio = (() => {
   const $ = id => document.getElementById(id), audio = $('r-audio'), tray = $('tray');
@@ -238,6 +272,9 @@ window.Radio = (() => {
     $('r-chan').textContent = chan;
     $('r-title').innerHTML = `<a href="${L('/songs/' + n.song_id)}">${esc(n.title)}</a>`;
     $('r-writers').textContent = n.writers || '';
+    $('r-share-song').dataset.share = '/songs/' + n.song_id; $('r-share-song').dataset.title = n.title;
+    $('r-share-chan-wrap').hidden = !!queue;
+    $('r-share-chan').dataset.shareChannel = slug; $('r-share-chan').dataset.title = `Jackie Puppet Radio: ${state.channel.name} · ${state.channel.program || ''}`;
     $('r-released').innerHTML = n.released_on ? 'Released ' + day(n.released_on) + (n.released_in ? ' · ' + rel(n) : '') : '';
     for (const id of ['r-art', 'r-thumb']) if ($(id).getAttribute('src') !== n.image_url) $(id).src = n.image_url;
     $('r-next').innerHTML = state.next.map(item).join('');

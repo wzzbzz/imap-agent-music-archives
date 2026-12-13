@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ song.title }}{% endblock %}
+{% block og_title %}{{ song.title }}{% endblock %}
+{% block og_desc %}{% if writers %}By {{ writers|join(', ') }}. {% endif %}{% if first_release %}First released on {{ first_release.label }}. {% endif %}Listen on Jackie Puppet Radio.{% endblock %}
+{% block og_image %}<meta property="og:image" content="https://jackiepuppet.com/art/take/{{ art_take }}">{% endblock %}
 {% macro person(c) %}{% if static %}{{ c.name }}{% else %}<a href="{% if c.project_id %}/projects/{{ c.project_id }}{% else %}/people/{{ c.person_id }}{% endif %}">{{ c.name }}</a>{% endif %}{% if c.kind != 'human' %} <span class="tag {{ c.kind }}">{{ c.kind }}</span>{% endif %} <span class="muted">({{ c.role }})</span>{% endmacro %}
 {% block content %}
 <style>
@@ -25,7 +28,9 @@
     {% if writers %}<div class="by">{{ writers|join(', ') }}</div>{% endif %}
     <div class="muted">{% if first_release %}First released {{ first_release.released_on }} on <a href="/releases/{{ first_release.id }}">{{ first_release.label }}</a> · {% endif %}{{ versions|length }} version{{ 's' if versions|length != 1 }} · {{ player|length }} playable take{{ 's' if player|length != 1 }}</div>
     {% if player %}<p style="margin:.75rem 0 0"><button class="playbtn" id="playsong">▶ Play</button>
-      {% if player|length > 1 %}<button class="playbtn alt" id="playall">Play all {{ player|length }} takes</button>{% endif %}</p>{% endif %}
+      {% if player|length > 1 %}<button class="playbtn alt" id="playall">Play all {{ player|length }} takes</button>{% endif %}
+      <button class="share" data-share="/songs/{{ song.id }}" data-title="{{ song.title }}">Share</button></p>
+    {% else %}<p style="margin:.75rem 0 0"><button class="share" data-share="/songs/{{ song.id }}" data-title="{{ song.title }}">Share</button></p>{% endif %}
   </div>
 </div>
 {% if song.notes %}<p>{{ song.notes }}</p>{% endif %}

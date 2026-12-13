@@ -134,6 +134,9 @@ def rewrite(body):
     body = re.sub(r'href="/(songs|releases)/(\d+)"', lambda m: f'href="{BASE}/{m.group(1)}/{m.group(2)}/"', body)
     body = re.sub(r'href="/collections(/[a-z0-9_]+)?"', lambda m: f'href="{BASE}/collections{m.group(1) or ""}/"', body)
     body = body.replace('src="/art/default"', f'src="{BASE}/art/default.svg"')
+    # Link previews can't show SVG: songs with only the default card use the radio's own preview picture.
+    body = re.sub(r'<meta property="og:image" content="[^"]*\.svg">',
+                  '<meta property="og:image" content="https://www.jackiepuppet.com/radio/images/sonic-twist-radio-og-letterbox.png">', body)
     return body
 
 
