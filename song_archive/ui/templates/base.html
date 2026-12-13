@@ -22,6 +22,12 @@
   #toast { position: fixed; left: 50%; bottom: 6rem; transform: translateX(-50%); background: #1d1d1d; color: #fff; padding: .5rem 1rem; border-radius: 8px;
            font-size: .95rem; z-index: 100; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: .95; }
+  #leave { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 1rem; }
+  #leave .box { background: #fff; border-radius: 12px; padding: 1.25rem 1.5rem; max-width: 22rem; width: 100%; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+  #leave .box p { margin: 0 0 .4rem; } #leave #leave-q { font-size: 1.2rem; font-weight: 700; }
+  #leave .btns { display: flex; gap: .6rem; margin-top: 1rem; flex-wrap: wrap; }
+  #leave button { font: inherit; flex: 1; padding: .55rem .8rem; border-radius: 8px; cursor: pointer; border: 1px solid #1a5fb4; }
+  #leave .no { background: #1a5fb4; color: #fff; } #leave .yes { background: #fff; color: #1a5fb4; }
   /* All type is in rem: change this one number to scale the whole site. */
   html { font-size: 18px; }
   body { font: 1.0rem/1.5 -apple-system, system-ui, sans-serif; max-width: 1100px; margin: 0 auto; padding: 1rem 1.5rem; color: #1d1d1d; }
@@ -497,7 +503,7 @@ window.Radio = (() => {
     const main = document.getElementById('main');
     Radio.dock(false); Radio.open(false);
     main.replaceWith(doc.getElementById('main'));
-    if (push) history.pushState(null, '', url);
+    if (push) history.pushState({jp: 'page'}, '', url);
     window.scrollTo(0, 0);
     // Scripts in the new page: run each in its own block so a revisit doesn't clash with the last run.
     document.getElementById('main').querySelectorAll('script').forEach(old => {
@@ -513,7 +519,29 @@ window.Radio = (() => {
     if (u.pathname === location.pathname && u.search === location.search && u.hash) return;
     e.preventDefault(); go(u.href, true);
   });
-  window.addEventListener('popstate', () => go(location.href, false));
+  // ---- "Leave Jackie Puppet Radio?" on Back, while music is playing. ----
+  // On the first tap we put one extra entry under this page in the Back history (browsers only honour that after a
+  // tap). Back from the site's first page lands on it: if the radio is playing we ask; otherwise we just go on back.
+  history.replaceState({jp: 'base'}, '');
+  const arm = () => {
+    if (history.state && history.state.jp === 'base') { history.replaceState({jp: 'guard'}, ''); history.pushState({jp: 'page'}, '', location.href); }
+  };
+  addEventListener('pointerdown', arm, {capture: true, once: true});
+  addEventListener('keydown', arm, {capture: true, once: true});
+  function askLeave() {
+    if (document.getElementById('leave')) return;
+    const d = document.createElement('div'); d.id = 'leave';
+    d.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-labelledby="leave-q"><p id="leave-q">Leave Jackie Puppet Radio?</p>
+      <p class="muted">The music will stop.</p><div class="btns"><button class="no">No, keep listening</button><button class="yes">Yes, leave</button></div></div>`;
+    document.body.appendChild(d); d.querySelector('.no').focus();
+    d.querySelector('.no').onclick = () => { d.remove(); history.pushState({jp: 'page'}, '', location.href); };
+    d.querySelector('.yes').onclick = () => { d.remove(); history.back(); };
+    d.onkeydown = e => { if (e.key === 'Escape') d.querySelector('.no').click(); };
+  }
+  window.addEventListener('popstate', e => {
+    if (e.state && e.state.jp === 'guard') { Radio.paused ? history.back() : askLeave(); return; }
+    go(location.href, false);
+  });
   document.addEventListener('submit', e => {
     const f = e.target; if ((f.method || 'get').toLowerCase() !== 'get' || new URL(f.action, location.href).origin !== location.origin) return;
     e.preventDefault(); go(f.action.split('?')[0] + '?' + new URLSearchParams(new FormData(f)), true);
