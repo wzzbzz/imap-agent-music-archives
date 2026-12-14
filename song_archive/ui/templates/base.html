@@ -28,6 +28,11 @@
   #leave .btns { display: flex; gap: .6rem; margin-top: 1rem; flex-wrap: wrap; }
   #leave button { font: inherit; flex: 1; padding: .55rem .8rem; border-radius: 8px; cursor: pointer; border: 1px solid #1a5fb4; }
   #leave .no { background: #1a5fb4; color: #fff; } #leave .yes { background: #fff; color: #1a5fb4; }
+  #cutnote { position: fixed; left: 50%; transform: translateX(-50%); bottom: 5.5rem; width: min(34rem, calc(100% - 1.5rem)); box-sizing: border-box;
+             background: #fff8e1; border: 1px solid #e0c36a; border-radius: 12px; padding: .9rem 1rem; z-index: 90; font-size: .95rem; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+  #cutnote .btns { display: flex; gap: .5rem; margin-top: .7rem; }
+  #cutnote button { font: inherit; padding: .35rem .9rem; border-radius: 6px; border: 1px solid #1a5fb4; cursor: pointer; }
+  #cutnote .ok { background: #1a5fb4; color: #fff; } #cutnote .never { background: #fff; color: #1a5fb4; }
   /* All type is in rem: change this one number to scale the whole site. */
   html { font-size: 18px; }
   body { font: 1.0rem/1.5 -apple-system, system-ui, sans-serif; max-width: 1100px; margin: 0 auto; padding: 1rem 1.5rem; color: #1d1d1d; }
@@ -409,7 +414,7 @@ window.Radio = (() => {
   if ('mediaSession' in navigator) {
     const ms = navigator.mediaSession;
     ms.setActionHandler('play', () => queue ? audio.play() : tune());
-    ms.setActionHandler('pause', () => queue ? audio.pause() : stop());
+    ms.setActionHandler('pause', () => { byListener = Date.now(); queue ? audio.pause() : stop(); });
     ms.setActionHandler('nexttrack', () => queue && step(1));
     ms.setActionHandler('previoustrack', () => queue && step(audio.currentTime > 3 ? 0 : -1));
   }
@@ -454,7 +459,34 @@ window.Radio = (() => {
   }
   setInterval(poll, 20000);
   // Back on screen after the phone was locked: catch up with the live clock if we drifted.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    const wasCut = !!cutAt; noticeCutOff();
+    if (wasCut && playing && audio.paused) queue ? audio.play().catch(() => {}) : tune();   // pick up where the live clock is now
+    else poll();
+  });
+
+  // ---- Notice when the phone silenced us in the background (screen locked), and say how to stop it. ----
+  // While hidden and meant to be playing, a pause or a stall we didn't ask for means the phone cut us off.
+  let byListener = 0, cutAt = 0;
+  const cut = () => { if (document.hidden && playing && !cutAt && Date.now() - byListener > 2000) cutAt = Date.now(); };
+  audio.addEventListener('pause', cut); audio.addEventListener('stalled', cut); audio.addEventListener('waiting', () => setTimeout(() => { if (audio.readyState < 3) cut(); }, 4000));
+  function noticeCutOff() {
+    if (!cutAt) return;
+    const mins = Math.round((Date.now() - cutAt) / 60000); cutAt = 0;
+    if (localStorage.getItem('radio.cutNotice') === 'off' || document.getElementById('cutnote')) return;
+    const android = /Android/i.test(navigator.userAgent);
+    const d = document.createElement('div'); d.id = 'cutnote'; d.setAttribute('role', 'status');
+    d.innerHTML = `<b>Your phone paused the music while the screen was locked</b>${mins >= 1 ? ` (about ${mins} min ago)` : ''}.
+      ${android ? `Android's battery saving stops browsers in the background. To keep Jackie Puppet Radio playing with the screen off:
+        <b>Settings → Apps → ${/SamsungBrowser/i.test(navigator.userAgent) ? 'Samsung Internet' : 'Chrome'} → Battery → Unrestricted</b>
+        <span class="muted">(on some phones: “Battery” → “Allow background activity”).</span>`
+      : `Your phone's battery saving may stop the browser in the background. Turning it off for your browser keeps the radio playing.`}
+      <div class="btns"><button class="ok">Got it</button><button class="never">Don't show again</button></div>`;
+    document.body.appendChild(d);
+    d.querySelector('.ok').onclick = () => d.remove();
+    d.querySelector('.never').onclick = () => { localStorage.setItem('radio.cutNotice', 'off'); d.remove(); };
+  }
 
   getChannels().then(list => {
     channels = list;
