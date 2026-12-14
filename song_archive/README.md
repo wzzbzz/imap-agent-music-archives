@@ -40,3 +40,4 @@ index.html, songs/, releases/, data/ and art/ in /radio/; anything it overwrites
 - Channel 4, Sterniverse: `db/07-sterniverse.sql`, built from every song tagged with the Sterniverse theme or a theme under it
   (Howard Stern Show, Jackie Martling). Re-run it after tagging more songs:
   `docker compose exec -T db psql -U archive song_archive -f - < db/07-sterniverse.sql`
+- Channel 5, The Bold & The Beautiful: `db/08-bold-and-beautiful.sql`, built the same way from that theme.
