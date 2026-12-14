@@ -33,3 +33,10 @@ A subset (Jackie Puppet Radio, songs, releases) is published as plain files, wit
 The radio stays "live" without a server: each browser works out what's playing from the program and the channel's start time.
 Audio is served from the existing /radio/archives/ folder on jackiepuppet.com. The upload replaces only
 index.html, songs/, releases/, data/ and art/ in /radio/; anything it overwrites is kept in /radio/_backup/<date-time>/.
+
+### Channels
+
+- Channel 3, Scrambled: `db/06-scrambled.sql`; `./rescramble.sh` reshuffles it.
+- Channel 4, Sterniverse: `db/07-sterniverse.sql`, built from every song tagged with the Sterniverse theme or a theme under it
+  (Howard Stern Show, Jackie Martling). Re-run it after tagging more songs:
+  `docker compose exec -T db psql -U archive song_archive -f - < db/07-sterniverse.sql`

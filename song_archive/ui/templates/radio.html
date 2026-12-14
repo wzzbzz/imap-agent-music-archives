@@ -2,22 +2,46 @@
 {% block title %}Jackie Puppet Radio{% endblock %}
 {% block content %}
 <style>
-  .dial { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
-  .chan { text-align: left; font: inherit; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: .75rem 1rem; cursor: pointer; }
+  /* Channel carousel: one row of cards that slides sideways (swipe, arrows, or the dots). */
+  .carousel { position: relative; margin: 0 -.25rem 1.25rem; }
+  .dial { display: flex; gap: .9rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+          padding: .25rem .25rem .6rem; scrollbar-width: none; }
+  .dial::-webkit-scrollbar { display: none; }
+  .chan { flex: 0 0 min(19rem, 82%); scroll-snap-align: start; text-align: left; font: inherit; color: inherit; background: #fff;
+          border: 1px solid #ddd; border-radius: 12px; padding: 0; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; }
   .chan:hover { border-color: #1a5fb4; } .chan.on { border: 2px solid #1a5fb4; background: #f3f7fd; }
-  .chan b { display: block; font-size: 0.867rem; letter-spacing: .08em; text-transform: uppercase; color: #888; }
-  .chan .prog { font-weight: 600; } .chan .np { font-size: 0.867rem; color: #555; margin-top: .25rem; }
-  @media (max-width: 700px) { .dial { grid-template-columns: minmax(0, 1fr); gap: .5rem; } .chan { padding: .55rem .7rem; font-size: 0.933rem; }
-    .chan b { font-size: 0.733rem; } .chan .muted { display: none; } .chan .np { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } h1 { margin: .25rem 0 .6rem; } }
+  .chan .art { width: 100%; aspect-ratio: 16/10; object-fit: cover; background: #eee; display: block; }
+  .chan .body { padding: .7rem .9rem .85rem; display: flex; flex-direction: column; gap: .15rem; flex: 1; }
+  .chan b { font-size: 0.8rem; letter-spacing: .08em; text-transform: uppercase; color: #888; }
+  .chan .prog { font-weight: 700; font-size: 1.1rem; } .chan .desc { font-size: .867rem; color: #666; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .chan .np { font-size: 0.867rem; color: #333; margin-top: auto; padding-top: .35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chan.on .np::before { content: '♪ '; color: #1a5fb4; }
+  .cnav { position: absolute; top: 38%; transform: translateY(-50%); width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid #ccc;
+          background: rgba(255,255,255,.95); font-size: 1.3rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.15); z-index: 2; }
+  .cnav.prev { left: -.4rem; } .cnav.next { right: -.4rem; } .cnav[disabled] { opacity: 0; pointer-events: none; }
+  .dots { display: flex; justify-content: center; gap: .45rem; }
+  .dots button { width: .6rem; height: .6rem; border-radius: 50%; border: 0; padding: 0; background: #ccc; cursor: pointer; }
+  .dots button.on { background: #1a5fb4; }
+  @media (hover: none) { .cnav { display: none; } }
+  @media (max-width: 700px) { h1 { margin: .25rem 0 .6rem; } }
 </style>
 
 <h1>Jackie Puppet Radio</h1>
 
-<div class="dial">
-{% for c in channels %}
-  <button class="chan" data-slug="{{ c.slug }}"><b>{{ c.name }}</b><span class="prog">{{ c.program or 'No program' }}</span> <span class="muted">· {{ c.tracks }} tracks</span>
-    <div class="np" id="np-{{ c.slug }}">&nbsp;</div></button>
-{% endfor %}
+<div class="carousel">
+  <button class="cnav prev" aria-label="Previous channels">‹</button>
+  <div class="dial" id="dial">
+  {% for c in channels %}
+    <button class="chan" data-slug="{{ c.slug }}">
+      <img class="art" id="art-{{ c.slug }}" src="{{ base }}/art/default{% if static %}.svg{% endif %}" alt="" loading="lazy">
+      <span class="body"><b>{{ c.name }}</b><span class="prog">{{ c.program or 'No program' }}</span>
+        <span class="desc">{{ c.description or '' }} <span class="muted">· {{ c.tracks }} tracks</span></span>
+        <span class="np" id="np-{{ c.slug }}">&nbsp;</span></span>
+    </button>
+  {% endfor %}
+  </div>
+  <button class="cnav next" aria-label="More channels">›</button>
+  <div class="dots" id="dots"></div>
 </div>
 
 <script>
@@ -26,12 +50,33 @@
 const boot = () => {
 Radio.open(true); Radio.dock(true);
 const mark = () => document.querySelectorAll('.chan').forEach(b => b.classList.toggle('on', b.dataset.slug === Radio.slug));
+const show = c => {
+  const el = document.getElementById('np-' + c.channel.slug); if (el) el.textContent = 'Now: ' + c.now.title;
+  const art = document.getElementById('art-' + c.channel.slug);
+  if (art && c.now.image_url && art.getAttribute('src') !== c.now.image_url) art.src = c.now.image_url;
+};
 const dial = list => {
-  list.forEach(c => { const el = document.getElementById('np-' + c.channel.slug); if (el) el.textContent = 'Now: ' + c.now.title; });
+  list.forEach(show);
   // A button whose channel isn't in the list yet (e.g. an older copy of it): ask that channel directly.
   document.querySelectorAll('.chan').forEach(b => { if (!list.some(c => c.channel.slug === b.dataset.slug))
-    Radio.nowOf(b.dataset.slug).then(c => { document.getElementById('np-' + b.dataset.slug).textContent = 'Now: ' + c.now.title; }).catch(() => {}); });
+    Radio.nowOf(b.dataset.slug).then(show).catch(() => {}); });
 };
+// Carousel: arrows step one card, dots jump, both follow swiping.
+const row = document.getElementById('dial'), cards = [...row.querySelectorAll('.chan')], dots = document.getElementById('dots');
+const prev = document.querySelector('.cnav.prev'), next = document.querySelector('.cnav.next');
+dots.innerHTML = cards.map((c, i) => `<button aria-label="Channel ${i + 1}"></button>`).join('');
+const step = () => cards[0].offsetWidth + 14;
+const sync = () => {
+  const i = Math.round(row.scrollLeft / step());
+  [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
+  prev.disabled = row.scrollLeft < 4; next.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4;
+  dots.hidden = row.scrollWidth <= row.clientWidth + 4;
+};
+prev.onclick = () => row.scrollBy({left: -step()}); next.onclick = () => row.scrollBy({left: step()});
+[...dots.children].forEach((d, i) => d.onclick = () => row.scrollTo({left: i * step()}));
+row.addEventListener('scroll', () => requestAnimationFrame(sync), {passive: true}); addEventListener('resize', sync);
+const on = cards.find(c => c.dataset.slug === Radio.slug); if (on) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 4);
+sync();
 document.querySelectorAll('.chan').forEach(b => b.onclick = () => { Radio.select(b.dataset.slug); mark(); });
 const wanted = new URLSearchParams(location.search).get('channel');
 if (wanted && wanted !== Radio.slug) Radio.select(wanted);
