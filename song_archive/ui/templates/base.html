@@ -332,7 +332,7 @@ window.Radio = (() => {
     playing = true; tray.classList.add('queue');
     $('r-live').textContent = `${q.i + 1}/${q.tracks.length}`; $('r-live').className = 'live rel';
     $('r-go').textContent = 'Pause'; $('r-go').classList.add('on'); $('r-back').hidden = $('r-next-btn').hidden = false;
-    audio.src = state.now.audio_url; audio.currentTime = 0; audio.play();
+    audio.src = srcFor(state.now.audio_url); audio.currentTime = 0; audio.play();
     render();
   }
   function step(d) {
@@ -356,12 +356,26 @@ window.Radio = (() => {
 
   // Live: when a song ends, start the next one right here in the 'ended' event, with no network wait first.
   // Phones only let a locked or backgrounded page keep playing if the next song starts straight away.
+  // Keep the next song already downloaded, so changing songs needs no network. Phones in power-saving mode cut
+  // off a background page's network: without this the next song played only the first few seconds it had buffered.
+  const preloaded = new Map();   // audio_url -> blob: URL
+  function preload(url) {
+    if (!url || preloaded.has(url)) return;
+    preloaded.set(url, null);
+    fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => preloaded.set(url, URL.createObjectURL(b))).catch(() => preloaded.delete(url));
+    while (preloaded.size > 3) { const [k, v] = preloaded.entries().next().value; if (v) URL.revokeObjectURL(v); preloaded.delete(k); }
+  }
+  const srcFor = url => preloaded.get(url) || url;
+  audio.addEventListener('playing', () => {
+    const n = queue ? queue.tracks[queue.i + 1] : state && state.next && state.next[0];
+    if (n) preload(n.audio_url);
+  });
   function nextLive() {
     const n = state && state.next && state.next[0];
     if (!n) return tune();
     state = {...state, now: {...n, offset: 0, remaining: n.duration}, next: state.next.slice(1), previous: [state.now, ...state.previous].slice(0, 3)};
     fetchedAt = performance.now();
-    audio.src = n.audio_url; audio.play().catch(() => {});
+    audio.src = srcFor(n.audio_url); audio.play().catch(() => {});
     render();
     getNow(slug).then(s => { if (!queue && playing && s.now.take_id === state.now.take_id) { state = s; fetchedAt = performance.now(); render(); } }).catch(() => {});
   }
