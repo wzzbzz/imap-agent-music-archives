@@ -62,6 +62,8 @@ for slug in sorted(set(re.findall(r'href="/collections/([a-z0-9_]+)"', files["co
 channels = [c["channel"]["slug"] for c in json.loads(text("/api/channels"))]
 files["data/channels.json"] = json.dumps(channels)
 files["data/search.json"] = text("/api/search-index")
+files["characters/index.html"] = text("/characters")
+files["data/characters.json"] = text("/api/character-graph")
 for slug in channels:
     files[f"data/channels/{slug}.json"] = text(f"/api/channels/{slug}/program")
 
@@ -133,6 +135,7 @@ def rewrite(body):
     body = re.sub(r"/art/take/(\d+)", lambda m: art.get(int(m.group(1)), ""), body)
     body = re.sub(r'href="/(songs|releases)/(\d+)"', lambda m: f'href="{BASE}/{m.group(1)}/{m.group(2)}/"', body)
     body = re.sub(r'href="/collections(/[a-z0-9_]+)?"', lambda m: f'href="{BASE}/collections{m.group(1) or ""}/"', body)
+    body = body.replace('href="/characters"', f'href="{BASE}/characters/"')
     body = body.replace('src="/art/default"', f'src="{BASE}/art/default.svg"')
     # Link previews can't show SVG: songs with only the default card use the radio's own preview picture.
     body = re.sub(r'<meta property="og:image" content="[^"]*\.svg">',
@@ -148,7 +151,7 @@ for rel, body in files.items():
 
 # Tell browsers to re-check the site's data and pages on each visit (cheap: Apache answers "not modified"),
 # so a publish shows up at once instead of after the browser's own guess at how long to keep old copies.
-for d in ("data", "songs", "releases", "collections"):
+for d in ("data", "songs", "releases", "collections", "characters"):
     with open(os.path.join(args.out, d, ".htaccess"), "w") as f:
         f.write('<IfModule mod_headers.c>\n  <FilesMatch "\\.(json|html)$">\n    Header set Cache-Control "no-cache"\n  </FilesMatch>\n</IfModule>\n')
 

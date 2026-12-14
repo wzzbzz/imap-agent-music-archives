@@ -247,6 +247,19 @@ COLLECTION_ISSUES = """
      ORDER BY r.number DESC NULLS LAST, r.released_on DESC NULLS LAST"""
 
 
+CHARACTER_GRAPH = open(os.path.join(os.path.dirname(__file__), "character_graph.sql")).read().replace("jsonb_pretty(", "(", 1)
+
+
+@app.get("/api/character-graph")
+def character_graph():
+    return q(CHARACTER_GRAPH)[0]["jsonb_build_object"]
+
+
+@app.get("/characters")
+def characters(request: Request):
+    return page(request, "characters.html")
+
+
 @app.get("/collections")
 def collections(request: Request):
     rows = q("""SELECT c.slug, c.name, count(r.id) AS issues, max(r.number) AS latest_number,

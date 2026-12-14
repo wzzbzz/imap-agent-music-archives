@@ -46,4 +46,4 @@ index.html, songs/, releases/, data/ and art/ in /radio/; anything it overwrites
 
 `./export_character_graph.sh` writes `character_graph.json`: every tagged character, the songs they're in,
 the theme tree, and a link for each pair of characters who share a song (weight = shared songs).
-The query is `db/character_graph.sql`.
+The query is `ui/character_graph.sql`.
