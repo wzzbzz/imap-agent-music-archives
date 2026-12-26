@@ -41,6 +41,7 @@ index.html, songs/, releases/, data/ and art/ in /radio/; anything it overwrites
   (Howard Stern Show, Jackie Martling). Re-run it after tagging more songs:
   `docker compose exec -T db psql -U archive song_archive -f - < db/07-sterniverse.sql`
 - Channel 5, The Bold & The Beautiful: `db/08-bold-and-beautiful.sql`, built the same way from that theme.
+- Channel 6, Covers: `db/09-covers.sql`, built the same way from the `covers` theme (songs written by other artists).
 
 ### Character network
 
