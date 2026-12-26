@@ -1,13 +1,13 @@
--- Channel 6: "Covers", every song tagged with the Covers theme (songs written by other artists),
+-- Channel 6: "Covers & Parodies", every song tagged with the covers theme (songs by other writers, straight or with new lyrics),
 -- one take each, in a fixed shuffled order.
 -- Re-run after tagging more songs: psql -f 09-covers.sql  (add -v restart=1 to start the channel over now).
 \if :{?seed} \else \set seed covers \endif
 BEGIN;
 
 INSERT INTO program (slug, name, description, project_id)
-VALUES ('covers', 'Covers', 'Songs by other artists, played our way: Bowie, Iggy, Tom Petty, Jackie Martling and more.',
+VALUES ('covers', 'Covers & Parodies', 'Other people''s songs, played straight or rewritten: Bowie, Iggy, Tom Petty, Jackie Martling, New Kids and more.',
         (SELECT id FROM project WHERE slug = 'jackie-puppet'))
-ON CONFLICT (slug) DO UPDATE SET description = EXCLUDED.description;
+ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
 
 DELETE FROM program_item WHERE program_id = (SELECT id FROM program WHERE slug = 'covers');
 
