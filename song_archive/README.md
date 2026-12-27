@@ -44,6 +44,8 @@ index.html, songs/, releases/, data/ and art/ in /radio/; anything it overwrites
 - Channel 6, Covers & Parodies: `db/09-covers.sql`, built the same way from the `covers` theme (songs by other writers, straight or with new lyrics).
 - Channel 7, Slim's Pickin's: `db/10-slims-pickins.sql`, one take per song (the last one sent) from the `slims_pickins` collection, Jim's own sends to Brad and Joe (loaded with `load_strays.py /archive slims_pickins/<year>`).
 
+Imported audio must be normalized like the email workflows do (EBU R128 to -16 LUFS, MP3 320k): after `load_strays.py`, run `normalize_takes.py <source_ref prefix>` (see its docstring).
+
 ### Character network
 
 `./export_character_graph.sh` writes `character_graph.json`: every tagged character, the songs they're in,
