@@ -344,6 +344,10 @@ def project(request: Request, project_id: int):
 # ---- Raw recordings: show and rehearsal files, with marked moments and ranges (db/10-recordings.sql) ----------
 
 RAW_ROOT = os.path.realpath(os.environ.get("RAW_ROOT", "/raw"))
+# The slim image's mimetypes doesn't know some of these (m4a came back as text/plain); browsers need the real type.
+MEDIA_TYPES = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".wav": "audio/wav", ".flac": "audio/flac",
+               ".ogg": "audio/ogg", ".opus": "audio/ogg", ".caf": "audio/x-caf", ".aif": "audio/aiff", ".aiff": "audio/aiff",
+               ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".mkv": "video/x-matroska"}
 
 
 def clock(s):
@@ -394,7 +398,7 @@ def recording_media(request: Request, recording_id: int):
     path = os.path.realpath(os.path.join(RAW_ROOT, row["file_path"]))
     if not path.startswith(RAW_ROOT + os.sep) or not os.path.isfile(path):
         raise HTTPException(404)
-    return FileResponse(path)
+    return FileResponse(path, media_type=MEDIA_TYPES.get(os.path.splitext(path)[1].lower()))
 
 def tree(table, link_table, fk):
     rows = q(f"""SELECT x.id, x.name, x.parent_id, (SELECT count(*) FROM {link_table} l WHERE l.{fk} = x.id) AS songs
