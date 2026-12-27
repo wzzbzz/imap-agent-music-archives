@@ -84,7 +84,7 @@ log = (lambda *a, **k: print(*a, **k)) if args.verbose else (lambda *a, **k: Non
 log(f"pages: {len(song_ids)} songs, {len(release_ids)} releases, {len(channels)} channels", file=sys.stderr)
 
 # ---- Audio: /audio/<take> -> the MP3's place on jackiepuppet.com ----
-audio = {int(i): p for i, p in psql("SELECT id, audio_path FROM take WHERE audio_path IS NOT NULL AND NOT private")   # private takes never upload}
+audio = {int(i): p for i, p in psql("SELECT id, audio_path FROM take WHERE audio_path IS NOT NULL AND NOT private")}  # private takes never upload
 used_audio = set()
 
 
