@@ -151,7 +151,7 @@ def cmd_scan(cur, args):
         sys.exit(f"No such folder under the raw media folder: {args.folder or '.'}")
     cur.execute("SELECT file_path FROM recording")
     have = {r[0] for r in cur.fetchall()}
-    added = 0
+    added, skipped = 0, []
     for dirpath, dirnames, files in os.walk(top):
         dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
         for name in sorted(files):
@@ -160,6 +160,9 @@ def cmd_scan(cur, args):
             full = os.path.join(dirpath, name)
             rel = os.path.relpath(full, RAW)
             if rel in have:
+                continue
+            if os.path.getsize(full) == 0:     # a Dropbox online-only placeholder (or an empty file): nothing to read yet
+                skipped.append(rel)
                 continue
             f = facts(full)
             if getattr(args, "loudness", False) and not args.dry_run:
@@ -174,6 +177,9 @@ def cmd_scan(cur, args):
                             (rel, os.path.splitext(name)[0], f["media"], f["recorded_on"], f["recorded_at"], f["source"],
                              f["duration_seconds"], os.path.getsize(full), Jsonb(f["media_info"])))
     print(f"{added} new file{'' if added == 1 else 's'}{' (dry run, nothing saved)' if args.dry_run else ''}.")
+    if skipped:
+        print(f"Skipped {len(skipped)} empty file{'' if len(skipped) == 1 else 's'}: in Dropbox these are online-only. "
+              "Make the folder available offline in Finder, then scan again.")
 
 
 def cmd_list(cur, args):

@@ -31,6 +31,7 @@ services:
     volumes:
       - ../archives:/archive/archives:ro   # audio files, played on song pages
       - ${RAW_MEDIA_DIR:-../archives/raw}:/raw:ro   # raw show and rehearsal recordings (recordings.py)
+      - ${DROPBOX_DIR:-~/Dropbox}:/raw/dropbox:ro      # Dropbox, read in place: scan dropbox/<folder> (files must be on the Mac, not online-only)
     ports:
       - "127.0.0.1:8090:8000"
     depends_on:
