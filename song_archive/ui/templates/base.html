@@ -174,7 +174,7 @@
 </head>
 <body>
 {% if static %}<nav><strong>Jackie Puppet</strong><a href="{{ base }}/">Radio</a><a href="{{ base }}/songs/">Songs</a><a href="{{ base }}/collections/">Collections</a><a href="{{ base }}/releases/">Releases</a><a href="{{ base }}/characters/">Characters</a></nav>
-{% else %}<nav><strong>Song archive</strong><a href="/me">Me</a><a href="/radio">Radio</a><a href="/">Songs</a><a href="/projects">Projects</a><a href="/people">People</a><a href="/collections">Collections</a><a href="/releases">Releases</a><a href="/characters">Characters</a><a href="/details">Themes &amp; places</a></nav>{% endif %}
+{% else %}<nav><strong>Song archive</strong><a href="/me">Me</a><a href="/radio">Radio</a><a href="/">Songs</a><a href="/projects">Projects</a><a href="/people">People</a><a href="/collections">Collections</a><a href="/releases">Releases</a><a href="/characters">Characters</a><a href="/details">Themes &amp; places</a><a href="/recordings">Recordings</a></nav>{% endif %}
 <div id="find"><input type="search" id="find-input" placeholder="Search songs: title or lyrics…" autocomplete="off" aria-label="Search songs"><ul id="find-results" hidden></ul></div>
 <main id="main">{% block content %}{% endblock %}</main>
 
@@ -408,7 +408,7 @@ window.Radio = (() => {
   };
   // Only one thing plays at a time: a take's player on a page pauses the tray, and the tray pauses page players.
   document.addEventListener('play', e => {
-    if (e.target === audio) { document.querySelectorAll('main audio').forEach(x => x.pause()); return; }
+    if (e.target === audio) { document.querySelectorAll('main audio, main video').forEach(x => x.pause()); return; }
     if (queue) { audio.pause(); $('r-go').textContent = 'Play'; } else if (playing) stop();
   }, true);
   if ('mediaSession' in navigator) {

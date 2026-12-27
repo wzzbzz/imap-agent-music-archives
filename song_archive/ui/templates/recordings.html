@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Recordings{% endblock %}
+{% block content %}
+<h1>Recordings <span class="muted">{{ recordings|length }}</span></h1>
+<p class="muted">Raw show and rehearsal files. Add new ones with <code>./recordings.sh scan</code>.</p>
+{% if recordings %}
+<table class="t-recordings"><tr><th>Recording</th><th>Date</th><th>Kind</th><th>Length</th><th>Marks</th><th>Songs</th></tr>
+{% for r in recordings %}<tr>
+  <td><a href="/recordings/{{ r.id }}">{{ r.title or r.file_path }}</a>{% if r.media == 'video' %} <span class="tag">video</span>{% endif %}
+      {% if r.location %}<div class="small">{{ r.location }}</div>{% endif %}</td>
+  <td class="muted">{{ r.recorded_on or '' }}</td><td>{{ r.kind or '' }}</td>
+  <td class="muted">{{ r.duration_seconds|clock }}</td><td>{{ r.marks or '' }}</td><td class="small">{{ r.songs or '' }}</td>
+</tr>{% endfor %}
+</table>
+{% else %}<div class="empty">No recordings yet. Put files in the raw media folder, then run <code>./recordings.sh scan</code>.</div>{% endif %}
+{% endblock %}

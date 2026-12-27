@@ -121,7 +121,11 @@ def song(request: Request, song_id: int):
                "released_on": str(t["releases"][0]["released_on"]) if t["releases"] and t["releases"][0].get("released_on") else None,
                "released_in": f"{t['releases'][0]['collection']} #{t['releases'][0]['number'] or t['releases'][0]['name']}" if t["releases"] else None,
                "release_id": t["releases"][0]["id"] if t["releases"] else None} for t in playable]
-    return page(request, "song.html", song=s, versions=versions, writers=writers, first_release=first_rel,
+    heard = q("""SELECT m.id, m.recording_id, m.start_seconds, m.end_seconds, m.label,
+                        coalesce(r.title, r.file_path) AS recording, r.recorded_on, r.kind
+                   FROM recording_mark m JOIN recording r ON r.id = m.recording_id
+                  WHERE m.song_id = %s ORDER BY r.recorded_on NULLS LAST, m.start_seconds""", song_id)
+    return page(request, "song.html", song=s, heard=heard, versions=versions, writers=writers, first_release=first_rel,
                 art_take=(playable or takes or [{"id": 0}])[0]["id"], player=player, **details)
 
 
@@ -201,6 +205,58 @@ def project(request: Request, project_id: int):
                   WHERE sp.project_id = %s ORDER BY lower(s.title)""", project_id)
     return page(request, "project.html", project=pr, people=people, songs=songs)
 
+
+
+# ---- Raw recordings: show and rehearsal files, with marked moments and ranges (db/10-recordings.sql) ----------
+
+RAW_ROOT = os.path.realpath(os.environ.get("RAW_ROOT", "/raw"))
+
+
+def clock(s):
+    if s is None:
+        return ""
+    h, rem = divmod(int(float(s)), 3600)
+    m, sec = divmod(rem, 60)
+    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+
+
+templates.env.filters["clock"] = clock
+
+
+@app.get("/recordings")
+def recordings(request: Request):
+    rows = q("""SELECT r.*, pr.name AS project,
+                       (SELECT count(*) FROM recording_mark m WHERE m.recording_id = r.id) AS marks,
+                       (SELECT string_agg(DISTINCT s.title, ', ') FROM recording_mark m JOIN song s ON s.id = m.song_id
+                         WHERE m.recording_id = r.id) AS songs
+                  FROM recording r LEFT JOIN project pr ON pr.id = r.project_id
+                 ORDER BY r.recorded_on DESC NULLS LAST, r.file_path""")
+    return page(request, "recordings.html", recordings=rows)
+
+
+@app.get("/recordings/{recording_id}")
+def recording(request: Request, recording_id: int):
+    r = one("""SELECT r.*, pr.name AS project FROM recording r LEFT JOIN project pr ON pr.id = r.project_id
+                WHERE r.id = %s""", recording_id)
+    marks = q("""SELECT m.*, s.title AS song FROM recording_mark m LEFT JOIN song s ON s.id = m.song_id
+                  WHERE m.recording_id = %s ORDER BY m.start_seconds, m.id""", recording_id)
+    people = q("""SELECT a.*, coalesce(p.name, pr.name) AS name, coalesce(p.kind, 'project') AS kind
+                    FROM recording_appearance a LEFT JOIN person p ON p.id = a.person_id
+                    LEFT JOIN project pr ON pr.id = a.project_id
+                   WHERE a.recording_id = %s ORDER BY a.mark_id NULLS FIRST, a.id""", recording_id)
+    return page(request, "recording.html", rec=r, marks=marks,
+                people=[a for a in people if not a["mark_id"]],
+                mark_people={m["id"]: [a for a in people if a["mark_id"] == m["id"]] for m in marks})
+
+
+@app.get("/media/recording/{recording_id}")
+def recording_media(recording_id: int):
+    """A raw recording's file, from the raw media folder mounted read-only. Range requests let video seek."""
+    row = one("SELECT file_path FROM recording WHERE id = %s", recording_id)
+    path = os.path.realpath(os.path.join(RAW_ROOT, row["file_path"]))
+    if not path.startswith(RAW_ROOT + os.sep) or not os.path.isfile(path):
+        raise HTTPException(404)
+    return FileResponse(path)
 
 def tree(table, link_table, fk):
     rows = q(f"""SELECT x.id, x.name, x.parent_id, (SELECT count(*) FROM {link_table} l WHERE l.{fk} = x.id) AS songs

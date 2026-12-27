@@ -48,3 +48,26 @@ index.html, songs/, releases/, data/ and art/ in /radio/; anything it overwrites
 `./export_character_graph.sh` writes `character_graph.json`: every tagged character, the songs they're in,
 the theme tree, and a link for each pair of characters who share a song (weight = shared songs).
 The query is `ui/character_graph.sql`.
+
+## Raw recordings (shows, rehearsals)
+
+Raw audio and video files, mostly unexplored. One file can hold many songs, so the songs hang off **marks**:
+a moment (`12:30`) or a range (`12:30-16:05`) with a label and a note, optionally linked to a song or a take.
+**Appearances** say who is in a recording (or in one mark), with a free-text role. Date, location, source device
+and project are optional. Schema: `db/10-recordings.sql`.
+
+Files live in the raw media folder: `RAW_MEDIA_DIR` (default `../raw_media`, i.e. `email_archiving/raw_media`), mounted
+read-only at `/raw`. To use a folder elsewhere, put `RAW_MEDIA_DIR=/path/to/folder` in `song_archive/.env` and run
+`docker compose up -d ui`.
+
+    ./recordings.sh scan [subfolder] [--dry-run]     # add new files; reads length, date and device from each file
+    ./recordings.sh list
+    ./recordings.sh set 3 --kind rehearsal --location "Jim's basement" --source "iPhone 12" --date 2019-05-04
+    ./recordings.sh mark 3 12:30-16:05 "Twin Mops, take 2" --song "Twin Mops" --note "Brad drops the bridge"
+    ./recordings.sh mark 3 1:02:10 "big laugh"
+    ./recordings.sh appear 3 "Brad Kleiman" --role guitar            # --mark 7 for one mark only, --new to add a person
+    ./recordings.sh show 3                                            # also edit-mark, unmark, unappear; --help for all
+
+The UI lists them at `/recordings`. A recording's page plays the file (video or audio); click a mark to jump there
+(a range stops at its end), and **Copy mark command** copies a `mark` command at the current time. Song pages list
+the recordings where the song is marked. Recordings are local only: nothing here goes to jackiepuppet.com.

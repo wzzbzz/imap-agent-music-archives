@@ -1,0 +1,336 @@
+"""Raw recordings: add show and rehearsal files, describe them, mark moments and ranges, note who's in them.
+
+Run through the wrapper, from song_archive/:   ./recordings.sh <command> ...
+
+  scan [FOLDER] [--dry-run]        add new media files under the raw media folder (or a subfolder of it)
+  list                             every recording, with its id
+  show ID                          one recording: details, people, marks
+  set ID [--title T] [--kind K] [--date YYYY-MM-DD] [--location L] [--source S] [--project SLUG] [--notes N]
+                                   fill in details; pass "" to clear one
+  mark ID TIME[-TIME] [LABEL] [--note N] [--song TITLE|ID] [--take ID]
+                                   a moment (12:30) or a range (12:30-16:05); times are s, m:ss or h:mm:ss
+  edit-mark MARK_ID [TIME[-TIME]] [--label L] [--note N] [--song TITLE|ID] [--take ID]
+  unmark MARK_ID                   delete a mark
+  appear ID NAME [--role R] [--mark MARK_ID] [--note N] [--new]
+                                   someone in the recording (or in one mark). NAME is a person, or a project;
+                                   --new creates the person if nobody has that name
+  unappear APPEARANCE_ID
+
+The raw media folder is RAW_MEDIA_DIR in docker-compose (default ../raw_media); it is mounted at /raw.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+RAW = os.path.realpath(os.environ.get("RAW_ROOT", "/raw"))
+MEDIA = {".mp3", ".m4a", ".wav", ".aif", ".aiff", ".flac", ".ogg", ".opus", ".aac", ".caf", ".wma", ".amr",
+         ".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".3gp", ".mts", ".wmv"}
+
+
+# ---- helpers ---------------------------------------------------------------------------------
+
+def secs(text):
+    """'75', '12:30', '1:02:10.5' -> seconds."""
+    parts = text.strip().split(":")
+    try:
+        nums = [float(p) for p in parts]
+    except ValueError:
+        sys.exit(f"Not a time: {text!r} (use s, m:ss or h:mm:ss)")
+    total = 0.0
+    for n in nums:
+        total = total * 60 + n
+    return total
+
+
+def span(text):
+    if "-" in text.lstrip("-"):
+        a, b = text.split("-", 1)
+        return secs(a), secs(b)
+    return secs(text), None
+
+
+def clock(s):
+    if s is None:
+        return ""
+    s = float(s)
+    h, rem = divmod(int(s), 3600)
+    m, sec = divmod(rem, 60)
+    frac = s - int(s)
+    out = f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+    return out + (f"{frac:.1f}"[1:] if frac >= 0.05 else "")
+
+
+def probe(path):
+    try:
+        out = subprocess.run(["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path],
+                             capture_output=True, text=True, timeout=120).stdout
+        return json.loads(out or "{}")
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        return {}
+
+
+def facts(path):
+    """What the file itself says: duration, audio or video, when, what device, where."""
+    info = probe(path)
+    fmt = info.get("format", {})
+    tags = {k.lower(): v for k, v in (fmt.get("tags") or {}).items()}
+    streams = info.get("streams", [])
+    for s in streams:   # phones put the date and device on the streams sometimes
+        for k, v in (s.get("tags") or {}).items():
+            tags.setdefault(k.lower(), v)
+    video = any(s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic") for s in streams)
+    when = tags.get("com.apple.quicktime.creationdate") or tags.get("creation_time") or tags.get("date")
+    at = None
+    if when:
+        try:
+            at = datetime.fromisoformat(when.replace("Z", "+00:00"))
+        except ValueError:
+            at = None
+    make = tags.get("com.apple.quicktime.make") or tags.get("make")
+    model = tags.get("com.apple.quicktime.model") or tags.get("model")
+    source = " ".join(x for x in (make, model) if x) or None
+    keep = {k: v for k, v in tags.items() if any(w in k for w in ("date", "time", "make", "model", "location", "software", "encoder", "comment", "title", "artist"))}
+    keep["codecs"] = [s.get("codec_name") for s in streams]
+    keep["file_mtime"] = datetime.fromtimestamp(os.path.getmtime(path)).isoformat(timespec="seconds")
+    dur = fmt.get("duration")
+    return {
+        "media": "video" if video else "audio",
+        "duration_seconds": float(dur) if dur else None,
+        "recorded_at": at,
+        "recorded_on": at.date() if at else None,
+        "source": source or None,
+        "media_info": keep,
+    }
+
+
+# ---- commands --------------------------------------------------------------------------------
+
+def cmd_scan(cur, args):
+    top = os.path.realpath(os.path.join(RAW, args.folder or ""))
+    if not (top == RAW or top.startswith(RAW + os.sep)) or not os.path.isdir(top):
+        sys.exit(f"No such folder under the raw media folder: {args.folder or '.'}")
+    cur.execute("SELECT file_path FROM recording")
+    have = {r[0] for r in cur.fetchall()}
+    added = 0
+    for dirpath, dirnames, files in os.walk(top):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        for name in sorted(files):
+            if name.startswith(".") or os.path.splitext(name)[1].lower() not in MEDIA:
+                continue
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, RAW)
+            if rel in have:
+                continue
+            f = facts(full)
+            print(f"{'would add' if args.dry_run else 'add'}  {rel}  [{f['media']}, {clock(f['duration_seconds'])}"
+                  f"{', ' + str(f['recorded_on']) if f['recorded_on'] else ''}{', ' + f['source'] if f['source'] else ''}]")
+            added += 1
+            if not args.dry_run:
+                cur.execute("""INSERT INTO recording (file_path, title, media, recorded_on, recorded_at, source,
+                                                      duration_seconds, size_bytes, media_info)
+                               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                            (rel, os.path.splitext(name)[0], f["media"], f["recorded_on"], f["recorded_at"], f["source"],
+                             f["duration_seconds"], os.path.getsize(full), Jsonb(f["media_info"])))
+    print(f"{added} new file{'' if added == 1 else 's'}{' (dry run, nothing saved)' if args.dry_run else ''}.")
+
+
+def cmd_list(cur, args):
+    cur.execute("""SELECT r.id, coalesce(r.title, r.file_path), r.kind, r.media, r.recorded_on, r.duration_seconds,
+                          (SELECT count(*) FROM recording_mark m WHERE m.recording_id = r.id)
+                     FROM recording r ORDER BY r.recorded_on NULLS LAST, r.file_path""")
+    rows = cur.fetchall()
+    for i, title, kind, media, on, dur, marks in rows:
+        print(f"{i:>4}  {str(on or ''):10}  {clock(dur):>8}  {media or '':5}  {kind or '':10}  {marks:>3} marks  {title}")
+    if not rows:
+        print("No recordings yet. Put files in the raw media folder and run: ./recordings.sh scan")
+
+
+def recording(cur, rid):
+    cur.execute("SELECT id, coalesce(title, file_path), duration_seconds FROM recording WHERE id = %s", (rid,))
+    row = cur.fetchone()
+    if not row:
+        sys.exit(f"No recording {rid}. ./recordings.sh list shows them.")
+    return row
+
+
+def cmd_show(cur, args):
+    recording(cur, args.id)
+    cur.execute("""SELECT r.*, p.name AS project FROM recording r LEFT JOIN project p ON p.id = r.project_id WHERE r.id = %s""", (args.id,))
+    cols = [d.name for d in cur.description]
+    r = dict(zip(cols, cur.fetchone()))
+    print(f"#{r['id']}  {r['title'] or ''}\n  file: {r['file_path']}")
+    for k in ("kind", "media", "recorded_on", "location", "source", "project", "notes"):
+        if r[k]:
+            print(f"  {k}: {r[k]}")
+    print(f"  length: {clock(r['duration_seconds'])}")
+    cur.execute("""SELECT a.id, coalesce(p.name, pr.name), a.role, a.mark_id, a.note FROM recording_appearance a
+                     LEFT JOIN person p ON p.id = a.person_id LEFT JOIN project pr ON pr.id = a.project_id
+                    WHERE a.recording_id = %s ORDER BY a.mark_id NULLS FIRST, a.id""", (args.id,))
+    people = cur.fetchall()
+    if people:
+        print("People:")
+        for i, name, role, mark, note in people:
+            print(f"  [{i}] {name}{' (' + role + ')' if role else ''}{f'  in mark {mark}' if mark else ''}{'  ' + note if note else ''}")
+    cur.execute("""SELECT m.id, m.start_seconds, m.end_seconds, m.label, m.note, s.title, m.take_id FROM recording_mark m
+                     LEFT JOIN song s ON s.id = m.song_id WHERE m.recording_id = %s ORDER BY m.start_seconds, m.id""", (args.id,))
+    marks = cur.fetchall()
+    print("Marks:" if marks else "No marks yet.")
+    for i, a, b, label, note, song, take in marks:
+        when = clock(a) + (f"-{clock(b)}" if b is not None else "")
+        print(f"  [{i}] {when:>17}  {label or ''}{'  → ' + song if song else ''}{f' (take {take})' if take else ''}{'  ' + note if note else ''}")
+
+
+def find_song(cur, ref):
+    if ref.isdigit():
+        cur.execute("SELECT id, title FROM song WHERE id = %s", (int(ref),))
+    else:
+        cur.execute("""SELECT id, title FROM song WHERE lower(title) = lower(%s)
+                       UNION SELECT s.id, s.title FROM song_alt_title a JOIN song s ON s.id = a.song_id WHERE lower(a.title) = lower(%s)""",
+                    (ref, ref))
+    rows = cur.fetchall()
+    if len(rows) == 1:
+        return rows[0][0]
+    if not rows:
+        cur.execute("SELECT id, title FROM song WHERE title ILIKE '%%' || %s || '%%' ORDER BY title LIMIT 10", (ref,))
+        rows = cur.fetchall()
+    sys.exit(f"Which song is {ref!r}? Pass its id:\n" + "\n".join(f"  {i}  {t}" for i, t in rows) if rows else f"No song like {ref!r}.")
+
+
+def check_take(cur, take_id):
+    cur.execute("SELECT 1 FROM take WHERE id = %s", (take_id,))
+    if not cur.fetchone():
+        sys.exit(f"No take {take_id}.")
+    return take_id
+
+
+def cmd_set(cur, args):
+    recording(cur, args.id)
+    changes = {}
+    for key in ("title", "kind", "location", "source", "notes"):
+        val = getattr(args, key)
+        if val is not None:
+            changes[key] = val or None
+    if args.date is not None:
+        changes["recorded_on"] = args.date or None
+    if args.project is not None:
+        if args.project:
+            cur.execute("SELECT id FROM project WHERE slug = %s OR lower(name) = lower(%s)", (args.project, args.project))
+            row = cur.fetchone()
+            if not row:
+                cur.execute("SELECT slug FROM project ORDER BY slug")
+                sys.exit("No such project. Projects: " + ", ".join(r[0] for r in cur.fetchall()))
+            changes["project_id"] = row[0]
+        else:
+            changes["project_id"] = None
+    if not changes:
+        sys.exit("Nothing to set.")
+    cur.execute("UPDATE recording SET " + ", ".join(f"{k} = %s" for k in changes) + " WHERE id = %s", (*changes.values(), args.id))
+    print(f"Recording {args.id}: set " + ", ".join(changes))
+
+
+def cmd_mark(cur, args):
+    _, _, dur = recording(cur, args.id)
+    a, b = span(args.time)
+    if dur and a > float(dur):
+        sys.exit(f"{clock(a)} is past the end of the file ({clock(dur)}).")
+    song = find_song(cur, args.song) if args.song else None
+    take = check_take(cur, args.take) if args.take else None
+    cur.execute("""INSERT INTO recording_mark (recording_id, start_seconds, end_seconds, label, note, song_id, take_id)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""", (args.id, a, b, args.label, args.note, song, take))
+    print(f"Mark {cur.fetchone()[0]} at {clock(a)}{'-' + clock(b) if b is not None else ''}")
+
+
+def cmd_edit_mark(cur, args):
+    cur.execute("SELECT 1 FROM recording_mark WHERE id = %s", (args.mark_id,))
+    if not cur.fetchone():
+        sys.exit(f"No mark {args.mark_id}.")
+    changes = {}
+    if args.time:
+        changes["start_seconds"], changes["end_seconds"] = span(args.time)
+    if args.label is not None:
+        changes["label"] = args.label or None
+    if args.note is not None:
+        changes["note"] = args.note or None
+    if args.song is not None:
+        changes["song_id"] = find_song(cur, args.song) if args.song else None
+    if args.take is not None:
+        changes["take_id"] = check_take(cur, int(args.take)) if args.take else None
+    if not changes:
+        sys.exit("Nothing to change.")
+    cur.execute("UPDATE recording_mark SET " + ", ".join(f"{k} = %s" for k in changes) + " WHERE id = %s", (*changes.values(), args.mark_id))
+    print(f"Mark {args.mark_id}: changed " + ", ".join(changes))
+
+
+def cmd_unmark(cur, args):
+    cur.execute("DELETE FROM recording_mark WHERE id = %s RETURNING id", (args.mark_id,))
+    print(f"Deleted mark {args.mark_id}." if cur.fetchone() else f"No mark {args.mark_id}.")
+
+
+def cmd_appear(cur, args):
+    recording(cur, args.id)
+    if args.mark:
+        cur.execute("SELECT 1 FROM recording_mark WHERE id = %s AND recording_id = %s", (args.mark, args.id))
+        if not cur.fetchone():
+            sys.exit(f"Mark {args.mark} isn't on recording {args.id}.")
+    person = project = None
+    cur.execute("SELECT id FROM person WHERE lower(name) = lower(%s)", (args.name,))
+    row = cur.fetchone()
+    if row:
+        person = row[0]
+    else:
+        cur.execute("SELECT id FROM project WHERE lower(name) = lower(%s) OR slug = %s", (args.name, args.name))
+        row = cur.fetchone()
+        if row:
+            project = row[0]
+        elif args.new:
+            cur.execute("INSERT INTO person (name) VALUES (%s) RETURNING id", (args.name,))
+            person = cur.fetchone()[0]
+            print(f"New person: {args.name}")
+        else:
+            cur.execute("SELECT name FROM person WHERE name ILIKE '%%' || %s || '%%' ORDER BY name LIMIT 10", (args.name,))
+            near = [r[0] for r in cur.fetchall()]
+            sys.exit(f"Nobody named {args.name!r}." + (" Did you mean: " + ", ".join(near) + "?" if near else "")
+                     + " Add --new to create them.")
+    cur.execute("""INSERT INTO recording_appearance (recording_id, mark_id, person_id, project_id, role, note)
+                   VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""", (args.id, args.mark, person, project, args.role, args.note))
+    print(f"Appearance {cur.fetchone()[0]}: {args.name}{' (' + args.role + ')' if args.role else ''}")
+
+
+def cmd_unappear(cur, args):
+    cur.execute("DELETE FROM recording_appearance WHERE id = %s RETURNING id", (args.appearance_id,))
+    print(f"Deleted appearance {args.appearance_id}." if cur.fetchone() else f"No appearance {args.appearance_id}.")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Raw show and rehearsal recordings.", epilog=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("scan"); p.add_argument("folder", nargs="?"); p.add_argument("--dry-run", action="store_true")
+    sub.add_parser("list")
+    p = sub.add_parser("show"); p.add_argument("id", type=int)
+    p = sub.add_parser("set"); p.add_argument("id", type=int)
+    for k in ("title", "kind", "date", "location", "source", "project", "notes"):
+        p.add_argument(f"--{k}")
+    p = sub.add_parser("mark"); p.add_argument("id", type=int); p.add_argument("time"); p.add_argument("label", nargs="?")
+    p.add_argument("--note"); p.add_argument("--song"); p.add_argument("--take", type=int)
+    p = sub.add_parser("edit-mark"); p.add_argument("mark_id", type=int); p.add_argument("time", nargs="?")
+    for k in ("label", "note", "song", "take"):
+        p.add_argument(f"--{k}")
+    p = sub.add_parser("unmark"); p.add_argument("mark_id", type=int)
+    p = sub.add_parser("appear"); p.add_argument("id", type=int); p.add_argument("name")
+    p.add_argument("--role"); p.add_argument("--mark", type=int); p.add_argument("--note"); p.add_argument("--new", action="store_true")
+    p = sub.add_parser("unappear"); p.add_argument("appearance_id", type=int)
+    args = ap.parse_args()
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn, conn.cursor() as cur:
+        globals()["cmd_" + args.cmd.replace("-", "_")](cur, args)
+
+
+if __name__ == "__main__":
+    main()

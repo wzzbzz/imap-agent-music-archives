@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ rec.title or rec.file_path }}{% endblock %}
+{% macro who(a) %}<a href="{% if a.project_id %}/projects/{{ a.project_id }}{% else %}/people/{{ a.person_id }}{% endif %}">{{ a.name }}</a>{% if a.kind != 'human' %} <span class="tag {{ a.kind }}">{{ a.kind }}</span>{% endif %}{% if a.role %} <span class="muted">({{ a.role }})</span>{% endif %}{% if a.note %} <span class="small">{{ a.note }}</span>{% endif %}{% endmacro %}
+{% block content %}
+<style>
+  .rec-media { width: 100%; max-height: 70vh; background: #000; border-radius: 6px; display: block; }
+  audio.rec-media { height: 48px; max-width: none; background: none; }
+  .rec-bar { display: flex; align-items: center; gap: .75rem; margin: .5rem 0 1rem; flex-wrap: wrap; }
+  .rec-now { font: 600 1.25rem ui-monospace, Menlo, monospace; min-width: 6.5rem; }
+  .rec-bar button, .marks button { font: inherit; font-size: .9rem; padding: .25rem .7rem; border-radius: 6px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
+  .marks td.t { white-space: nowrap; font-family: ui-monospace, Menlo, monospace; }
+  .marks tr.on { background: #eef3fb; }
+  .unknown { color: #999; font-style: italic; }
+</style>
+<h1>{{ rec.title or rec.file_path }} {% if rec.kind %}<span class="tag">{{ rec.kind }}</span>{% endif %}</h1>
+
+{% if rec.media == 'video' %}<video id="rec" class="rec-media" controls preload="metadata" src="/media/recording/{{ rec.id }}"></video>
+{% else %}<audio id="rec" class="rec-media" controls preload="metadata" src="/media/recording/{{ rec.id }}"></audio>{% endif %}
+<div class="rec-bar">
+  <span class="rec-now" id="rec-now">0:00</span>
+  <button id="rec-back" title="Back 10 seconds">−10s</button><button id="rec-fwd" title="Forward 10 seconds">+10s</button>
+  <button id="rec-copy" title="Copy a ready-to-run mark command at this time">Copy mark command</button>
+  <span class="small" id="rec-msg"></span>
+</div>
+
+<table class="details">
+  {% if rec.recorded_on %}<tr><th>Date</th><td>{{ rec.recorded_on }}</td></tr>{% endif %}
+  {% if rec.location %}<tr><th>Location</th><td>{{ rec.location }}</td></tr>{% endif %}
+  {% if rec.source %}<tr><th>Source</th><td>{{ rec.source }}</td></tr>{% endif %}
+  {% if rec.project %}<tr><th>Project</th><td><a href="/projects/{{ rec.project_id }}">{{ rec.project }}</a></td></tr>{% endif %}
+  <tr><th>Length</th><td>{{ rec.duration_seconds|clock }} <span class="muted">· {{ rec.media or 'media' }}{% if rec.size_bytes %} · {{ (rec.size_bytes / 1048576)|round(1) }} MB{% endif %}</span></td></tr>
+  <tr><th>File</th><td class="small">{{ rec.file_path }}</td></tr>
+  {% if people %}<tr><th>People</th><td>{% for a in people %}{{ who(a) }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>{% endif %}
+</table>
+{% if rec.notes %}<p style="white-space: pre-line">{{ rec.notes }}</p>{% endif %}
+
+<h2>Marks <span class="muted">{{ marks|length }}</span></h2>
+{% if marks %}
+<table class="marks">
+{% for m in marks %}<tr data-start="{{ m.start_seconds }}" data-end="{{ m.end_seconds if m.end_seconds is not none else '' }}">
+  <td class="t"><button class="jump">▶ {{ m.start_seconds|clock }}{% if m.end_seconds is not none %}–{{ m.end_seconds|clock }}{% endif %}</button></td>
+  <td>{% if m.song %}<a href="/songs/{{ m.song_id }}">{{ m.song }}</a>{% if m.label %} · {% endif %}{% endif %}{% if m.label %}{{ m.label }}{% elif not m.song %}<span class="unknown">unidentified</span>{% endif %}
+      {% if m.take_id %} <span class="tag">take {{ m.take_id }}</span>{% endif %}
+      {% if m.note %}<div class="small">{{ m.note }}</div>{% endif %}
+      {% if mark_people[m.id] %}<div class="small">{% for a in mark_people[m.id] %}{{ who(a) }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}</td>
+  <td class="muted small">#{{ m.id }}</td>
+</tr>{% endfor %}
+</table>
+<p class="small">A range plays to its end and stops; a moment just jumps there.</p>
+{% else %}<p class="muted">No marks yet. Play the file, press <b>Copy mark command</b> at a moment, and paste it into Terminal.</p>{% endif %}
+
+<script>
+(() => {
+  const el = document.getElementById('rec'), now = document.getElementById('rec-now'), msg = document.getElementById('rec-msg');
+  const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0');
+                       return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+  let stopAt = null;
+  el.addEventListener('timeupdate', () => {
+    now.textContent = clock(el.currentTime);
+    if (stopAt !== null && el.currentTime >= stopAt) { el.pause(); stopAt = null; }
+    document.querySelectorAll('.marks tr').forEach(tr => {
+      const a = +tr.dataset.start, b = tr.dataset.end === '' ? a + 5 : +tr.dataset.end;
+      tr.classList.toggle('on', el.currentTime >= a && el.currentTime < b);
+    });
+  });
+  el.addEventListener('seeking', () => { if (stopAt !== null && (el.currentTime > stopAt + 1)) stopAt = null; });
+  const seek = (t, end) => { el.currentTime = t; stopAt = end; el.play(); };
+  document.querySelectorAll('.marks .jump').forEach(b => b.onclick = () => {
+    const tr = b.closest('tr'); seek(+tr.dataset.start, tr.dataset.end === '' ? null : +tr.dataset.end);
+  });
+  document.getElementById('rec-back').onclick = () => { el.currentTime = Math.max(0, el.currentTime - 10); };
+  document.getElementById('rec-fwd').onclick = () => { el.currentTime = el.currentTime + 10; };
+  document.getElementById('rec-copy').onclick = async () => {
+    const cmd = `./recordings.sh mark {{ rec.id }} ${clock(el.currentTime)} "what happens here"`;
+    try { await navigator.clipboard.writeText(cmd); msg.textContent = 'Copied: ' + cmd; }
+    catch { msg.textContent = cmd; }
+  };
+  const t = new URLSearchParams(location.search).get('t');
+  if (t) { if (el.readyState >= 1) el.currentTime = +t; else el.addEventListener('loadedmetadata', () => { el.currentTime = +t; }, {once: true}); }
+})();
+</script>
+{% endblock %}
