@@ -70,6 +70,7 @@ CREATE TABLE take (
     duration_seconds  numeric,
     notes             text,
     source_ref        text UNIQUE,
+    private           boolean NOT NULL DEFAULT false,   -- true: never on the public site (db/11-private-takes.sql)
     created_at        timestamptz NOT NULL DEFAULT now()
 );
 

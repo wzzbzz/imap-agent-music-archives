@@ -68,6 +68,16 @@ read-only at `/raw`. To use a folder elsewhere, put `RAW_MEDIA_DIR=/path/to/fold
     ./recordings.sh appear 3 "Brad Kleiman" --role guitar            # --mark 7 for one mark only, --new to add a person
     ./recordings.sh show 3                                            # also edit-mark, unmark, unappear; --help for all
 
+**Extract** cuts a marked range into an MP3 (`archives/raw_extracts/`) and adds it to the library as a take of a song:
+the mark's song, `--song TITLE|ID`, or `--new-song TITLE`. People in the recording and in that mark become the take's credits.
+
+    ./recordings.sh extract 7 --title "Twin Mops (basement, slow)"   # --dry-run first to see what it would do
+    ./recordings.sh publish-take 1700                                 # let it go public on the next publish
+
+Extracted takes start **private** (`take.private`, `db/11-private-takes.sql`): they play in the local app, but the static
+site leaves them out, `export_static.py` never uploads their audio, the channel scripts skip them, and a song heard only
+in private takes is left off the public song list.
+
 The UI lists them at `/recordings`. A recording's page plays the file (video or audio); click a mark to jump there
 (a range stops at its end), and **Copy mark command** copies a `mark` command at the current time. Song pages list
 the recordings where the song is marked. Recordings are local only: nothing here goes to jackiepuppet.com.

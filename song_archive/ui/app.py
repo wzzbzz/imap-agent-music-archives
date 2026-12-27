@@ -56,6 +56,9 @@ def songs(request: Request, search: str = "", theme: int = 0, location: int = 0,
             where.append(f"s.id IN ({sql})")
             args.append(value)
             label = f"{key}: " + one(f"SELECT name FROM {table} WHERE id = %s", value)["name"]
+    if request.headers.get("x-static-base") is not None:   # public site: leave out songs heard only in private takes
+        where.append("""NOT (EXISTS (SELECT 1 FROM take t JOIN version v ON v.id = t.version_id WHERE v.song_id = s.id)
+                         AND NOT EXISTS (SELECT 1 FROM take t JOIN version v ON v.id = t.version_id WHERE v.song_id = s.id AND NOT t.private))""")
     rows = q(f"""
         SELECT s.id, s.title,
                (SELECT count(*) FROM version v WHERE v.song_id = s.id) AS versions,
@@ -80,7 +83,9 @@ def song(request: Request, song_id: int):
                               FROM version_credit vc LEFT JOIN person p ON p.id = vc.person_id
                               LEFT JOIN project pr ON pr.id = vc.project_id
                              WHERE vc.version_id = %s ORDER BY vc.position NULLS LAST, 4""", v["id"])
-        v["takes"] = q("SELECT * FROM take WHERE version_id = %s ORDER BY recorded_on NULLS LAST, id", v["id"])
+        # Private takes (cut from raw recordings) stay off the public site.
+        v["takes"] = q("SELECT * FROM take WHERE version_id = %s AND NOT (private AND %s) ORDER BY recorded_on NULLS LAST, id",
+                       v["id"], request.headers.get("x-static-base") is not None)
         for t in v["takes"]:
             t["credits"] = q("""SELECT tc.role, p.id AS person_id, pr.id AS project_id,
                                          coalesce(p.name, pr.name) AS name, coalesce(p.kind, 'project') AS kind
@@ -378,7 +383,7 @@ def api_search_index():
                                JOIN release r ON r.id = rt.release_id JOIN collection c ON c.id = r.collection_id
                               WHERE v.song_id = s.id ORDER BY r.released_on NULLS LAST LIMIT 1) rel ON true
           LEFT JOIN LATERAL (SELECT t.id, t.duration_seconds FROM version v JOIN take t ON t.version_id = v.id
-                              WHERE v.song_id = s.id AND t.audio_path IS NOT NULL
+                              WHERE v.song_id = s.id AND t.audio_path IS NOT NULL AND NOT t.private
                               ORDER BY t.recorded_on DESC NULLS LAST, t.id DESC LIMIT 1) take ON true
          ORDER BY lower(s.title)""")
 

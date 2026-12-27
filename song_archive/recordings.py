@@ -15,10 +15,16 @@ Run through the wrapper, from song_archive/:   ./recordings.sh <command> ...
                                    someone in the recording (or in one mark). NAME is a person, or a project;
                                    --new creates the person if nobody has that name
   unappear APPEARANCE_ID
+  extract MARK_ID [--song TITLE|ID | --new-song TITLE] [--version LABEL] [--title T] [--kind live|multitrack] [--dry-run]
+                                   cut a range into a new MP3 and add it to the library as a take of a song
+                                   (the mark's song unless you say otherwise). People in the recording and in
+                                   the mark become the take's credits. The take starts private: local only.
+  publish-take TAKE_ID [--private] let a take go to jackiepuppet.com on the next publish (--private undoes it)
 
 The raw media folder is RAW_MEDIA_DIR in docker-compose (default ../raw_media); it is mounted at /raw.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -308,6 +314,100 @@ def cmd_unappear(cur, args):
     print(f"Deleted appearance {args.appearance_id}." if cur.fetchone() else f"No appearance {args.appearance_id}.")
 
 
+# ---- extract: a range becomes an MP3 and a take ----------------------------------------------
+
+ARCHIVE = os.path.realpath(os.environ.get("ARCHIVE_ROOT", "/archive"))
+EXTRACTS = "archives/raw_extracts"       # under the archive root, beside the other collections' audio
+
+
+def slugify(text):
+    return re.sub(r"[^a-z0-9]+", "_", (text or "").lower()).strip("_")[:60] or "untitled"
+
+
+def cmd_extract(cur, args):
+    cur.execute("""SELECT m.recording_id, m.start_seconds, m.end_seconds, m.label, m.note, m.song_id, m.take_id,
+                          r.file_path, coalesce(r.title, r.file_path), r.recorded_on, r.location, r.kind
+                     FROM recording_mark m JOIN recording r ON r.id = m.recording_id WHERE m.id = %s""", (args.mark_id,))
+    row = cur.fetchone()
+    if not row:
+        sys.exit(f"No mark {args.mark_id}.")
+    rid, a, b, label, note, song_id, take_id, rel, rec_title, rec_on, rec_loc, rec_kind = row
+    if b is None:
+        sys.exit(f"Mark {args.mark_id} is a moment, not a range. Give it an end first: ./recordings.sh edit-mark {args.mark_id} {clock(a)}-END")
+    if take_id:
+        sys.exit(f"Mark {args.mark_id} was already extracted as take {take_id}.")
+
+    if args.new_song:
+        song_title = args.new_song
+        song_id = None
+    else:
+        if args.song:
+            song_id = find_song(cur, args.song)
+        if not song_id:
+            sys.exit("Which song is it? Pass --song TITLE|ID, or --new-song TITLE for a song that isn't in the library yet.")
+        cur.execute("SELECT title FROM song WHERE id = %s", (song_id,))
+        song_title = cur.fetchone()[0]
+    version_id = None
+    if song_id:
+        if args.version:
+            cur.execute("SELECT id FROM version WHERE song_id = %s AND label = %s", (song_id, args.version))
+        else:
+            cur.execute("SELECT id FROM version WHERE song_id = %s ORDER BY id LIMIT 1", (song_id,))
+        r = cur.fetchone()
+        if not r and args.version:
+            cur.execute("SELECT coalesce(label, '(no label)') FROM version WHERE song_id = %s ORDER BY id", (song_id,))
+            sys.exit(f"No version {args.version!r}. Versions: " + ", ".join(x[0] for x in cur.fetchall()))
+        version_id = r[0] if r else None
+
+    title = args.title or label or song_title
+    name = f"rec{rid}_mark{args.mark_id}_{slugify(title)}.mp3"
+    audio_path = f"{EXTRACTS}/{name}"
+    out = os.path.join(ARCHIVE, audio_path)
+    src = os.path.join(RAW, rel)
+    print(f"{clock(a)}-{clock(b)} of {rec_title}\n  -> {audio_path}\n  -> take of {song_title!r}"
+          f"{' (new song)' if not song_id else ''}, private")
+    if args.dry_run:
+        print("Dry run: nothing cut or saved.")
+        return
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    cut = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a), "-to", str(b), "-i", src, "-vn",
+                          "-c:a", "libmp3lame", "-q:a", "2", "-metadata", f"title={title}",
+                          "-metadata", f"comment=From {rec_title}, {clock(a)}-{clock(b)}", out], capture_output=True, text=True)
+    if cut.returncode or not os.path.isfile(out):
+        sys.exit("ffmpeg failed: " + cut.stderr.strip())
+    md5 = hashlib.md5(open(out, "rb").read()).hexdigest()
+    dur = facts(out)["duration_seconds"]
+
+    if not song_id:
+        cur.execute("INSERT INTO song (title, notes) VALUES (%s, %s) RETURNING id", (song_title, f"First heard in raw recording {rid}."))
+        song_id = cur.fetchone()[0]
+        cur.execute("INSERT INTO song_project (song_id, project_id) SELECT %s, project_id FROM recording WHERE id = %s AND project_id IS NOT NULL",
+                    (song_id, rid))
+    if not version_id:
+        cur.execute("INSERT INTO version (song_id) VALUES (%s) RETURNING id", (song_id,))
+        version_id = cur.fetchone()[0]
+    notes = "; ".join(x for x in (f"From {rec_title}, {clock(a)}-{clock(b)}", title if title != song_title else None, note) if x)
+    cur.execute("""INSERT INTO take (version_id, kind, recorded_on, location, audio_path, audio_md5, duration_seconds, notes, source_ref, private)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, true) RETURNING id""",
+                (version_id, args.kind, rec_on, rec_loc, audio_path, md5, dur, notes, f"recording-{rid}-mark-{args.mark_id}"))
+    take = cur.fetchone()[0]
+    cur.execute("""INSERT INTO take_credit (take_id, person_id, project_id, role, position)
+                   SELECT %s, person_id, project_id, coalesce(role, 'performer'), row_number() OVER (ORDER BY mark_id NULLS FIRST, id)
+                     FROM (SELECT DISTINCT ON (person_id, project_id, coalesce(role, 'performer')) *
+                             FROM recording_appearance WHERE recording_id = %s AND (mark_id IS NULL OR mark_id = %s)
+                            ORDER BY person_id, project_id, coalesce(role, 'performer'), id) a""", (take, rid, args.mark_id))
+    credits = cur.rowcount
+    cur.execute("UPDATE recording_mark SET take_id = %s, song_id = %s WHERE id = %s", (take, song_id, args.mark_id))
+    print(f"Take {take} on song {song_id}, {clock(dur)}, {credits} credit{'' if credits == 1 else 's'}. Private: ./recordings.sh publish-take {take} to share it.")
+
+
+def cmd_publish_take(cur, args):
+    cur.execute("UPDATE take SET private = %s WHERE id = %s RETURNING id", (args.private, args.take_id))
+    if not cur.fetchone():
+        sys.exit(f"No take {args.take_id}.")
+    print(f"Take {args.take_id} is now {'private (local only)' if args.private else 'public: it goes to jackiepuppet.com on the next publish'}.")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Raw show and rehearsal recordings.", epilog=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -327,6 +427,11 @@ def main():
     p = sub.add_parser("appear"); p.add_argument("id", type=int); p.add_argument("name")
     p.add_argument("--role"); p.add_argument("--mark", type=int); p.add_argument("--note"); p.add_argument("--new", action="store_true")
     p = sub.add_parser("unappear"); p.add_argument("appearance_id", type=int)
+    p = sub.add_parser("extract"); p.add_argument("mark_id", type=int)
+    for k in ("song", "new-song", "version", "title"):
+        p.add_argument(f"--{k}")
+    p.add_argument("--kind", default="live", choices=["live", "multitrack"]); p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser("publish-take"); p.add_argument("take_id", type=int); p.add_argument("--private", action="store_true")
     args = ap.parse_args()
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn, conn.cursor() as cur:
         globals()["cmd_" + args.cmd.replace("-", "_")](cur, args)

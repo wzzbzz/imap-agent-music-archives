@@ -17,7 +17,7 @@ WITH pick AS (
   SELECT DISTINCT ON (s.id) t.id AS take_id
     FROM song s
     JOIN version v ON v.song_id = s.id
-    JOIN take t ON t.version_id = v.id AND t.audio_path IS NOT NULL
+    JOIN take t ON t.version_id = v.id AND t.audio_path IS NOT NULL AND NOT t.private
     LEFT JOIN release_track rt ON rt.take_id = t.id
     LEFT JOIN release r ON r.id = rt.release_id
    ORDER BY s.id, r.released_on NULLS LAST, t.recorded_on DESC NULLS LAST, t.id DESC

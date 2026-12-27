@@ -20,7 +20,7 @@ WITH RECURSIVE th AS (
   SELECT DISTINCT ON (s.song_id) t.id AS take_id
     FROM songs s
     JOIN version v ON v.song_id = s.song_id
-    JOIN take t ON t.version_id = v.id AND t.audio_path IS NOT NULL AND t.duration_seconds > 0
+    JOIN take t ON t.version_id = v.id AND t.audio_path IS NOT NULL AND NOT t.private AND t.duration_seconds > 0
     LEFT JOIN release_track rt ON rt.take_id = t.id
     LEFT JOIN release r ON r.id = rt.release_id
    ORDER BY s.song_id, r.released_on NULLS LAST, t.recorded_on DESC NULLS LAST, t.id DESC
