@@ -42,6 +42,7 @@ index.html, songs/, releases/, data/ and art/ in /radio/; anything it overwrites
   `docker compose exec -T db psql -U archive song_archive -f - < db/07-sterniverse.sql`
 - Channel 5, The Bold & The Beautiful: `db/08-bold-and-beautiful.sql`, built the same way from that theme.
 - Channel 6, Covers & Parodies: `db/09-covers.sql`, built the same way from the `covers` theme (songs by other writers, straight or with new lyrics).
+- Channel 7, Slim's Pickin's: `db/10-slims-pickins.sql`, one take per song (the last one sent) from the `slims_pickins` collection, Jim's own sends to Brad and Joe (loaded with `load_strays.py /archive slims_pickins/<year>`).
 
 ### Character network
 
