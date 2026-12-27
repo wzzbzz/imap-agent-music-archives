@@ -1,5 +1,8 @@
 """Load a batch of stray emails (songs sent outside the collections) as one release.
 
+A batch of another collection (e.g. slims_pickins/2020, Jim's own sends) gives its path instead of a year
+and an archives/<path>/batch.json naming the collection, release and whose email it was.
+
 Usage (from song_archive/):
   docker compose run --rm -v "$PWD:/load:ro" -v "$PWD/..:/archive:ro" \
     -e DATABASE_URL=postgresql://archive:archive@db:5432/song_archive \
@@ -22,7 +25,13 @@ import psycopg
 
 ROOT, BATCH = sys.argv[1], sys.argv[2]
 DRY = "--dry-run" in sys.argv
-REF = f"strays/{BATCH}"
+# "2025" means strays/2025; "slims_pickins/2020" is a batch of another collection, described by its batch.json
+REF = BATCH if "/" in BATCH else f"strays/{BATCH}"
+BATCH = REF.rsplit("/", 1)[1]
+_bj = os.path.join(ROOT, "archives", REF, "batch.json")
+B = json.load(open(_bj)) if os.path.exists(_bj) else {}
+COLL = B.get("collection", "strays")
+FROM = B.get("from_label", "Brad's email")
 
 
 def main():
@@ -46,13 +55,14 @@ def main():
                 print(f"    new person {name}")
             return pid
 
-        coll = scalar("SELECT id FROM collection WHERE slug = 'strays'") or scalar(
-            "INSERT INTO collection (slug, name, kind, notes) VALUES ('strays', 'Strays', 'strays', %s) RETURNING id",
-            "Songs sent by email outside the regular collections, one release per batch.")
+        coll = scalar("SELECT id FROM collection WHERE slug = %s", COLL) or scalar(
+            "INSERT INTO collection (slug, name, kind, notes) VALUES (%s, %s, %s, %s) RETURNING id",
+            COLL, B.get("collection_name", "Strays"), B.get("kind", "strays"),
+            B.get("collection_notes", "Songs sent by email outside the regular collections, one release per batch."))
         rel = scalar("""INSERT INTO release (collection_id, number, name, released_on, source_ref, notes)
                         VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
-                     coll, int(BATCH), f"{BATCH} strays", plan[-1]["email_date"], REF,
-                     f"Brad's {BATCH} emails with songs that aren't in a collection.")
+                     coll, int(BATCH), B.get("release_name", f"{BATCH} strays"), plan[-1]["email_date"], REF,
+                     B.get("release_notes", f"Brad's {BATCH} emails with songs that aren't in a collection."))
         rdefs_path = os.path.join(ROOT, "archives", REF, "releases.json")
         rdefs = json.load(open(rdefs_path)) if os.path.exists(rdefs_path) else {}
         other = {}
@@ -108,7 +118,7 @@ def main():
                                  VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
                               vid, t["recorded"], t["path"], t["md5"], t["dur"],
                               (f"{t['note']}. " if t.get("note") else "")
-                              + f"From Brad's email of {t['email_date']}: {t['subject']} (file: {t['file']})",
+                              + f"From {FROM} of {t['email_date']}: {t['subject']} (file: {t['file']})",
                               f"{REF}/{t['uid']}#{pos}")
                 for i, n in enumerate(t.get("performers") or []):
                     cur.execute("""INSERT INTO take_credit (take_id, person_id, role, credit_as_written, position)
