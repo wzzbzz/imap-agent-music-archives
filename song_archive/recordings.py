@@ -2,7 +2,9 @@
 
 Run through the wrapper, from song_archive/:   ./recordings.sh <command> ...
 
-  scan [FOLDER] [--dry-run]        add new media files under the raw media folder (or a subfolder of it)
+  scan [FOLDER] [--dry-run] [--loudness]
+                                   add new media files under the raw media folder (or a subfolder of it);
+                                   --loudness also measures each one (slower: reads the whole file)
   list                             every recording, with its id
   show ID                          one recording: details, people, marks
   set ID [--title T] [--kind K] [--date YYYY-MM-DD] [--location L] [--source S] [--project SLUG] [--notes N]
@@ -19,6 +21,10 @@ Run through the wrapper, from song_archive/:   ./recordings.sh <command> ...
                                    cut a range into a new MP3 and add it to the library as a take of a song
                                    (the mark's song unless you say otherwise). People in the recording and in
                                    the mark become the take's credits. The take starts private: local only.
+                                   The MP3 is normalized to -16 LUFS, 320k, like the email import (--no-normalize to keep it raw).
+  loudness [ID ...] [--all] [--again]
+                                   measure how loud each file is (as the email import's normalizing does, EBU R128), so the
+                                   player's Normalize button can bring it to -16 LUFS. --all: every file not measured yet
   publish-take TAKE_ID [--private] let a take go to jackiepuppet.com on the next publish (--private undoes it)
 
 The raw media folder is RAW_MEDIA_DIR in docker-compose (default ../archives/raw); it is mounted at /raw.
@@ -116,6 +122,27 @@ def facts(path):
     }
 
 
+
+TARGET_LUFS = -16.0     # the email import's target (workflows.py audio_target_lufs)
+
+
+def loudness(path, start=None, end=None):
+    """EBU R128 loudness of a file (or a stretch of it), measured by ffmpeg's loudnorm. Reads, writes nothing."""
+    cmd = ["ffmpeg", "-hide_banner", "-nostats"]
+    if start is not None:
+        cmd += ["-ss", str(start)]
+    if end is not None:
+        cmd += ["-to", str(end)]
+    cmd += ["-i", path, "-vn", "-af", f"loudnorm=I={TARGET_LUFS}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"]
+    err = subprocess.run(cmd, capture_output=True, text=True).stderr
+    m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", err)
+    if not m:
+        return None
+    raw = json.loads(m.group(0))
+    num = lambda k: float(raw[k]) if raw.get(k) not in (None, "", "-inf", "inf") else None
+    return {"integrated_lufs": num("input_i"), "true_peak_db": num("input_tp"), "range_lu": num("input_lra"),
+            "threshold": num("input_thresh"), "offset": num("target_offset"), "raw": raw}
+
 # ---- commands --------------------------------------------------------------------------------
 
 def cmd_scan(cur, args):
@@ -135,6 +162,8 @@ def cmd_scan(cur, args):
             if rel in have:
                 continue
             f = facts(full)
+            if getattr(args, "loudness", False) and not args.dry_run:
+                f["media_info"]["loudness"] = {k: v for k, v in (loudness(full) or {}).items() if k != "raw"} or None
             print(f"{'would add' if args.dry_run else 'add'}  {rel}  [{f['media']}, {clock(f['duration_seconds'])}"
                   f"{', ' + str(f['recorded_on']) if f['recorded_on'] else ''}{', ' + f['source'] if f['source'] else ''}]")
             added += 1
@@ -370,8 +399,19 @@ def cmd_extract(cur, args):
         print("Dry run: nothing cut or saved.")
         return
     os.makedirs(os.path.dirname(out), exist_ok=True)
+    if args.no_normalize:
+        audio = ["-c:a", "libmp3lame", "-q:a", "2"]
+    else:   # two passes, as ffmpeg-normalize does on import: measure the range, then bring it to -16 LUFS
+        L = loudness(src, a, b)
+        if not L or L["integrated_lufs"] is None:
+            sys.exit("Could not measure the range's loudness (silent?). Use --no-normalize to cut it as it is.")
+        r = L["raw"]
+        audio = ["-af", f"loudnorm=I={TARGET_LUFS}:TP=-1.5:LRA=11:measured_I={r['input_i']}:measured_TP={r['input_tp']}"
+                        f":measured_LRA={r['input_lra']}:measured_thresh={r['input_thresh']}:offset={r['target_offset']}:linear=true",
+                 "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "320k"]
+        print(f"  normalizing: {L['integrated_lufs']:.1f} LUFS -> {TARGET_LUFS:g}")
     cut = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a), "-to", str(b), "-i", src, "-vn",
-                          "-c:a", "libmp3lame", "-q:a", "2", "-metadata", f"title={title}",
+                          *audio, "-metadata", f"title={title}",
                           "-metadata", f"comment=From {rec_title}, {clock(a)}-{clock(b)}", out], capture_output=True, text=True)
     if cut.returncode or not os.path.isfile(out):
         sys.exit("ffmpeg failed: " + cut.stderr.strip())
@@ -408,11 +448,39 @@ def cmd_publish_take(cur, args):
     print(f"Take {args.take_id} is now {'private (local only)' if args.private else 'public: it goes to jackiepuppet.com on the next publish'}.")
 
 
+
+def cmd_loudness(cur, args):
+    if args.all:
+        cur.execute(f"""SELECT id, file_path FROM recording {'' if args.again else "WHERE media_info->'loudness' IS NULL"} ORDER BY id""")
+    elif args.ids:
+        cur.execute("SELECT id, file_path FROM recording WHERE id = ANY(%s) ORDER BY id", (args.ids,))
+    else:
+        sys.exit("Give recording ids, or --all.")
+    rows = cur.fetchall()
+    for rid, rel in rows:
+        L = loudness(os.path.join(RAW, rel))
+        if not L or L["integrated_lufs"] is None:
+            print(f"{rid:>4}  could not measure (silent, or no audio)  {rel}")
+            continue
+        L = {k: v for k, v in L.items() if k != "raw"}
+        cur.execute("UPDATE recording SET media_info = coalesce(media_info, '{}'::jsonb) || jsonb_build_object('loudness', %s::jsonb) WHERE id = %s",
+                    (json.dumps(L), rid))
+        conn_commit = getattr(cur, "connection", None)
+        if conn_commit:
+            conn_commit.commit()      # keep each result even if a later file fails
+        gain = TARGET_LUFS - L["integrated_lufs"]
+        print(f"{rid:>4}  {L['integrated_lufs']:6.1f} LUFS  peak {L['true_peak_db']:5.1f} dB  -> {gain:+5.1f} dB to reach {TARGET_LUFS:g}  {rel}")
+    if not rows:
+        print("Nothing to measure.")
+
 def main():
     ap = argparse.ArgumentParser(description="Raw show and rehearsal recordings.", epilog=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("scan"); p.add_argument("folder", nargs="?"); p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--loudness", action="store_true")
+    p = sub.add_parser("loudness"); p.add_argument("ids", nargs="*", type=int); p.add_argument("--all", action="store_true")
+    p.add_argument("--again", action="store_true")
     sub.add_parser("list")
     p = sub.add_parser("show"); p.add_argument("id", type=int)
     p = sub.add_parser("set"); p.add_argument("id", type=int)
@@ -431,6 +499,7 @@ def main():
     for k in ("song", "new-song", "version", "title"):
         p.add_argument(f"--{k}")
     p.add_argument("--kind", default="live", choices=["live", "multitrack"]); p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--no-normalize", action="store_true")
     p = sub.add_parser("publish-take"); p.add_argument("take_id", type=int); p.add_argument("--private", action="store_true")
     args = ap.parse_args()
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn, conn.cursor() as cur:

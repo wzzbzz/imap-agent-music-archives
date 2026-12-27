@@ -74,6 +74,12 @@ the mark's song, `--song TITLE|ID`, or `--new-song TITLE`. People in the recordi
     ./recordings.sh extract 7 --title "Twin Mops (basement, slow)"   # --dry-run first to see what it would do
     ./recordings.sh publish-take 1700                                 # let it go public on the next publish
 
+**Loudness.** Raw files are as loud or quiet as they were recorded. `./recordings.sh loudness 3` (or `--all`, or
+`scan --loudness`) measures a file the way the email import's normalizing does (EBU R128). The player's **Normalize**
+button then plays it at -16 LUFS, the import's target, with a limiter so peaks don't clip (boost capped at +30 dB).
+Only playback changes; the file stays as it is. `extract` normalizes its MP3 to -16 LUFS, 320k, like the import
+(`--no-normalize` keeps it raw).
+
 Extracted takes start **private** (`take.private`, `db/11-private-takes.sql`): they play in the local app, but the static
 site leaves them out, `export_static.py` never uploads their audio, the channel scripts skip them, and a song heard only
 in private takes is left off the public song list.
