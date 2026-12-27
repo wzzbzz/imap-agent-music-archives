@@ -21,7 +21,7 @@ Run through the wrapper, from song_archive/:   ./recordings.sh <command> ...
                                    the mark become the take's credits. The take starts private: local only.
   publish-take TAKE_ID [--private] let a take go to jackiepuppet.com on the next publish (--private undoes it)
 
-The raw media folder is RAW_MEDIA_DIR in docker-compose (default ../raw_media); it is mounted at /raw.
+The raw media folder is RAW_MEDIA_DIR in docker-compose (default ../archives/raw); it is mounted at /raw.
 """
 import argparse
 import hashlib

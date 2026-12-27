@@ -56,7 +56,7 @@ a moment (`12:30`) or a range (`12:30-16:05`) with a label and a note, optionall
 **Appearances** say who is in a recording (or in one mark), with a free-text role. Date, location, source device
 and project are optional. Schema: `db/10-recordings.sql`.
 
-Files live in the raw media folder: `RAW_MEDIA_DIR` (default `../raw_media`, i.e. `email_archiving/raw_media`), mounted
+Files live in the raw media folder: `RAW_MEDIA_DIR` (default `../archives/raw`, i.e. `email_archiving/archives/raw`), mounted
 read-only at `/raw`. To use a folder elsewhere, put `RAW_MEDIA_DIR=/path/to/folder` in `song_archive/.env` and run
 `docker compose up -d ui`.
 

@@ -30,7 +30,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-Song archive <noreply@jackiepuppet.com>}
     volumes:
       - ../archives:/archive/archives:ro   # audio files, played on song pages
-      - ${RAW_MEDIA_DIR:-../raw_media}:/raw:ro   # raw show and rehearsal recordings (recordings.py)
+      - ${RAW_MEDIA_DIR:-../archives/raw}:/raw:ro   # raw show and rehearsal recordings (recordings.py)
     ports:
       - "127.0.0.1:8090:8000"
     depends_on:
