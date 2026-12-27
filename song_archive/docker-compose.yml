@@ -23,6 +23,11 @@ services:
     environment:
       DATABASE_URL: postgresql://archive_reader:${ARCHIVE_READER_PASSWORD:-reader}@db:5432/song_archive
       ARCHIVE_ROOT: /archive
+      # Sign-in (db/12-accounts.sql): writes only the account tables, as archive_app.
+      DATABASE_WRITE_URL: postgresql://archive_app:${ARCHIVE_APP_PASSWORD:-app}@db:5432/song_archive
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8090}   # links in emails point here
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-print}               # print (log only) | sendmail | smtp://host:port (see ui/mailer.py)
+      MAIL_FROM: ${MAIL_FROM:-Song archive <noreply@jackiepuppet.com>}
     volumes:
       - ../archives:/archive/archives:ro   # audio files, played on song pages
       - ${RAW_MEDIA_DIR:-../raw_media}:/raw:ro   # raw show and rehearsal recordings (recordings.py)

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<h1>Sign in</h1>
+{% if user %}<p>You're signed in as <b>{{ user.name }}</b>. <a href="{{ next }}">Go on</a>.</p>
+{% elif sent %}<p>If that address has an invitation, a sign-in link is on its way. It works once, for 30 minutes.</p>
+<p class="small"><a href="/login?next={{ next|urlencode }}">Try another address</a></p>
+{% else %}
+{% if bad %}<p style="color:#c01c28">That link has expired or was already used. Ask for a new one below.</p>{% endif %}
+<p class="muted">The song archive is by invitation. Enter the address your invitation went to and we'll email you a sign-in link.</p>
+<form method="post" action="/login" class="signin">
+  <input type="hidden" name="next" value="{{ next }}">
+  <input type="email" name="email" required autocomplete="email" placeholder="you@example.com" style="font:inherit;padding:.4rem .6rem;width:20rem;max-width:100%">
+  <button style="font:inherit;padding:.4rem 1rem">Email me a link</button>
+</form>
+{% endif %}
+{% endblock %}

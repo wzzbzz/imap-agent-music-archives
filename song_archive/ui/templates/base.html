@@ -38,6 +38,7 @@
   body { font: 1.0rem/1.5 -apple-system, system-ui, sans-serif; max-width: 1100px; margin: 0 auto; padding: 1rem 1.5rem; color: #1d1d1d; }
   nav { display: flex; gap: 1.25rem; border-bottom: 1px solid #ddd; padding-bottom: .5rem; margin-bottom: 1rem; }
   nav strong { margin-right: auto; }
+  nav .signout { margin: 0; } nav .signout button { font: inherit; background: none; border: 0; padding: 0; color: #1a5fb4; cursor: pointer; }
   a { color: #1a5fb4; text-decoration: none; } a:hover { text-decoration: underline; }
   table { border-collapse: collapse; width: 100%; }
   th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eee; vertical-align: top; }
@@ -174,7 +175,7 @@
 </head>
 <body>
 {% if static %}<nav><strong>Jackie Puppet</strong><a href="{{ base }}/">Radio</a><a href="{{ base }}/songs/">Songs</a><a href="{{ base }}/collections/">Collections</a><a href="{{ base }}/releases/">Releases</a><a href="{{ base }}/characters/">Characters</a></nav>
-{% else %}<nav><strong>Song archive</strong><a href="/me">Me</a><a href="/radio">Radio</a><a href="/">Songs</a><a href="/projects">Projects</a><a href="/people">People</a><a href="/collections">Collections</a><a href="/releases">Releases</a><a href="/characters">Characters</a><a href="/details">Themes &amp; places</a><a href="/recordings">Recordings</a></nav>{% endif %}
+{% else %}<nav><strong>Song archive</strong><a href="/me">Me</a><a href="/radio">Radio</a><a href="/">Songs</a><a href="/projects">Projects</a><a href="/people">People</a><a href="/collections">Collections</a><a href="/releases">Releases</a><a href="/characters">Characters</a><a href="/details">Themes &amp; places</a>{% if user %}<a href="/recordings">Recordings</a><form method="post" action="/logout" class="signout"><button title="Signed in as {{ user.email }}">Sign out {{ user.name }}</button></form>{% else %}<a href="/login">Sign in</a>{% endif %}</nav>{% endif %}
 <div id="find"><input type="search" id="find-input" placeholder="Search songs: title or lyrics…" autocomplete="off" aria-label="Search songs"><ul id="find-results" hidden></ul></div>
 <main id="main">{% block content %}{% endblock %}</main>
 

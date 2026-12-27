@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<h1>{{ "Welcome to the song archive" if purpose == "invite" else "Sign in" }}</h1>
+<p>{% if purpose == "invite" %}You've been invited as <b>{{ email }}</b>.{% else %}Signing in as <b>{{ email }}</b>.{% endif %}</p>
+<form method="post" action="/auth">
+  <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="next" value="{{ next }}">
+  <button style="font:inherit;padding:.5rem 1.2rem;border-radius:6px;border:1px solid #1a5fb4;background:#1a5fb4;color:#fff;cursor:pointer">Sign in</button>
+</form>
+<p class="small">You'll stay signed in on this browser for 60 days.</p>
+{% endblock %}

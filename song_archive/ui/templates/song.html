@@ -64,7 +64,7 @@
   {% else %}<p class="muted">No takes.</p>{% endif %}
 </section>
 {% else %}<div class="empty">No versions.</div>{% endfor %}
-{% if heard and not static %}
+{% if heard and user %}
 <h2>In raw recordings <span class="muted">{{ heard|length }}</span></h2>
 <table>{% for h in heard %}<tr><td><a href="/recordings/{{ h.recording_id }}?t={{ h.start_seconds|int }}">{{ h.recording }}</a>{% if h.kind %} <span class="tag">{{ h.kind }}</span>{% endif %}</td>
 <td class="muted">{{ h.recorded_on or '' }}</td><td class="muted">{{ h.start_seconds|clock }}{% if h.end_seconds is not none %}–{{ h.end_seconds|clock }}{% endif %}</td><td class="small">{{ h.label or '' }}</td></tr>{% endfor %}</table>

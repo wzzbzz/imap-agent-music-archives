@@ -81,3 +81,23 @@ in private takes is left off the public song list.
 The UI lists them at `/recordings`. A recording's page plays the file (video or audio); click a mark to jump there
 (a range stops at its end), and **Copy mark command** copies a `mark` command at the current time. Song pages list
 the recordings where the song is marked. Recordings are local only: nothing here goes to jackiepuppet.com.
+
+## Accounts (invite-only sign-in)
+
+No public sign-up and no passwords: you invite people by email, and they sign in with a one-use link.
+Schema: `db/12-accounts.sql` (`app_user`, `login_token`, `user_session`). Raw recordings need a signed-in user;
+the rest of the local app stays open, and nothing about accounts reaches the static site.
+
+    ./accounts.sh invite someone@example.com --name "Brad" --person "Brad Kleiman"   # --admin too, if wanted
+    ./accounts.sh list
+    ./accounts.sh disable someone@example.com                                       # and enable
+
+- The invitation link works once, for 7 days. After that people sign in at `/login`: they enter their address and get a
+  30-minute link. The link opens a page with a **Sign in** button (so mail scanners can't use it up), then a cookie keeps
+  them signed in for 60 days. Signing in as someone tied to a person makes **Me** show that person.
+- The app still reads as `archive_reader`. Sign-in writes go through `archive_app` (`DATABASE_WRITE_URL`), which can
+  change only the three account tables.
+- **Email** (`ui/mailer.py`), set in `song_archive/.env`: `MAIL_TRANSPORT=print` (default: the message and link are only
+  printed, nothing is sent), `sendmail` (the local sendmail, as on playdoink.com and pickenchicken.com), or
+  `smtp://host:port`. `MAIL_FROM` is the sender, `APP_BASE_URL` the address links point to. The invite command also
+  prints the link, so you can pass it on yourself.

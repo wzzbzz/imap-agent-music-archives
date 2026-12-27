@@ -1,10 +1,13 @@
 """Read-only browser for the song archive. Connects as a SELECT-only role."""
+import hashlib
 import os
+import secrets
+from urllib.parse import parse_qs, quote
 
 import psycopg
 from psycopg.rows import dict_row
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 DB = os.environ["DATABASE_URL"]
@@ -31,8 +34,133 @@ def page(request, name, **ctx):
     # Pages then link with that prefix, use the public nav, and read data files instead of the live API.
     base = request.headers.get("x-static-base")
     ctx.update(static=base is not None, base=base or "")
+    ctx.setdefault("user", None if base is not None else current_user(request))
     return templates.TemplateResponse(request, name, ctx)
 
+
+
+# ---- Accounts: invite-only sign-in by emailed link (db/12-accounts.sql) ------------------------------------
+# No passwords and no sign-up page: ./accounts.sh invite sends the first link. Reads go through the SELECT-only
+# role as everywhere else; only sign-in itself writes, through archive_app, which can change just the account tables.
+
+import mailer
+
+DB_WRITE = os.environ.get("DATABASE_WRITE_URL")
+BASE_URL = os.environ.get("APP_BASE_URL", "http://localhost:8090").rstrip("/")
+COOKIE = "sa_session"
+LOGIN_TTL, SESSION_TTL = "30 minutes", "60 days"
+
+
+def w(sql, *args):
+    if not DB_WRITE:
+        raise HTTPException(503, "Sign-in is not set up (DATABASE_WRITE_URL).")
+    with psycopg.connect(DB_WRITE, row_factory=dict_row) as conn:
+        cur = conn.execute(sql, args)
+        return cur.fetchall() if cur.description else []
+
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def current_user(request):
+    if not hasattr(request.state, "user"):
+        token = request.cookies.get(COOKIE)
+        rows = q("""SELECT u.id, u.email, coalesce(u.display_name, p.name, u.email) AS name, u.person_id, u.is_admin
+                      FROM user_session s JOIN app_user u ON u.id = s.user_id LEFT JOIN person p ON p.id = u.person_id
+                     WHERE s.token_hash = %s AND s.ended_at IS NULL AND s.expires_at > now() AND u.disabled_at IS NULL""",
+                 digest(token)) if token else []
+        request.state.user = rows[0] if rows else None
+    return request.state.user
+
+
+class SignInNeeded(Exception):
+    pass
+
+
+@app.exception_handler(SignInNeeded)
+def _sign_in(request: Request, exc):
+    return RedirectResponse("/login?next=" + quote(request.url.path + ("?" + request.url.query if request.url.query else "")), 303)
+
+
+def require_user(request):
+    user = current_user(request)
+    if not user:
+        raise SignInNeeded()
+    return user
+
+
+async def form(request):
+    return {k: v[0] for k, v in parse_qs((await request.body()).decode()).items()}
+
+
+def safe_next(url):
+    return url if url and url.startswith("/") and not url.startswith("//") else "/recordings"
+
+
+@app.get("/login")
+def login_page(request: Request, next: str = "", sent: int = 0, bad: int = 0):
+    return page(request, "login.html", next=safe_next(next), sent=sent, bad=bad)
+
+
+@app.post("/login")
+async def login_send(request: Request):
+    f = await form(request)
+    email, nxt = (f.get("email") or "").strip(), safe_next(f.get("next"))
+    users = q("SELECT id FROM app_user WHERE lower(email) = lower(%s) AND disabled_at IS NULL", email) if "@" in email else []
+    # Same answer whether or not the address has an invitation; at most one link a minute per person.
+    if users and not q("SELECT 1 FROM login_token WHERE user_id = %s AND purpose = 'login' AND created_at > now() - interval '1 minute'",
+                       users[0]["id"]):
+        token = secrets.token_urlsafe(32)
+        w(f"INSERT INTO login_token (token_hash, user_id, purpose, expires_at) VALUES (%s, %s, 'login', now() + interval '{LOGIN_TTL}')",
+          digest(token), users[0]["id"])
+        link = f"{BASE_URL}/auth?token={token}&next={quote(nxt)}"
+        mailer.send(email, "Your sign-in link for the song archive",
+                    f"Here is your link to sign in to the song archive:\n\n{link}\n\nIt works once, for the next 30 minutes. "
+                    "If you didn't ask for it, you can ignore this email.")
+    return RedirectResponse(f"/login?sent=1&next={quote(nxt)}", 303)
+
+
+def valid_token(token):
+    rows = q("""SELECT t.token_hash, t.purpose, u.id AS user_id, u.email FROM login_token t JOIN app_user u ON u.id = t.user_id
+                 WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.disabled_at IS NULL""", digest(token or ""))
+    return rows[0] if rows else None
+
+
+@app.get("/auth")
+def auth_page(request: Request, token: str = "", next: str = ""):
+    # A button, not an instant sign-in: mail scanners that open links would otherwise use up the token.
+    t = valid_token(token)
+    if not t:
+        return RedirectResponse("/login?bad=1", 303)
+    return page(request, "auth.html", token=token, purpose=t["purpose"], email=t["email"], next=safe_next(next))
+
+
+@app.post("/auth")
+async def auth_use(request: Request):
+    f = await form(request)
+    used = w("""UPDATE login_token t SET used_at = now() FROM app_user u
+                 WHERE t.token_hash = %s AND u.id = t.user_id AND t.used_at IS NULL AND t.expires_at > now() AND u.disabled_at IS NULL
+             RETURNING t.user_id""", digest(f.get("token") or ""))
+    if not used:
+        return RedirectResponse("/login?bad=1", 303)
+    session = secrets.token_urlsafe(32)
+    w(f"INSERT INTO user_session (token_hash, user_id, expires_at, user_agent) VALUES (%s, %s, now() + interval '{SESSION_TTL}', %s)",
+      digest(session), used[0]["user_id"], request.headers.get("user-agent", "")[:300])
+    w("UPDATE app_user SET last_login_at = now() WHERE id = %s", used[0]["user_id"])
+    r = RedirectResponse(safe_next(f.get("next")), 303)
+    r.set_cookie(COOKIE, session, max_age=60 * 86400, httponly=True, samesite="lax", secure=BASE_URL.startswith("https"))
+    return r
+
+
+@app.post("/logout")
+def logout(request: Request):
+    token = request.cookies.get(COOKIE)
+    if token:
+        w("UPDATE user_session SET ended_at = now() WHERE token_hash = %s AND ended_at IS NULL", digest(token))
+    r = RedirectResponse("/login", 303)
+    r.delete_cookie(COOKIE)
+    return r
 
 # Filters for the song list: query param -> (label table, SQL matching song ids). Trees include descendants.
 FILTERS = {
@@ -166,7 +294,8 @@ ME = int(os.environ.get("ME_PERSON_ID", "4"))   # no sign-in yet: the user scree
 
 @app.get("/me")
 def me(request: Request, person: int = 0):
-    pid = person or ME
+    user = current_user(request)
+    pid = person or (user and user["person_id"]) or ME
     p = one("SELECT * FROM person WHERE id = %s", pid)
     bands = q("""SELECT pr.id, pr.name, pr.kind, string_agg(DISTINCT coalesce(m.role, m.relation), ', ') AS role,
                         (SELECT string_agg(o.name, ', ' ORDER BY o.name) FROM project_member om JOIN person o ON o.id = om.person_id
@@ -230,6 +359,7 @@ templates.env.filters["clock"] = clock
 
 @app.get("/recordings")
 def recordings(request: Request):
+    require_user(request)
     rows = q("""SELECT r.*, pr.name AS project,
                        (SELECT count(*) FROM recording_mark m WHERE m.recording_id = r.id) AS marks,
                        (SELECT string_agg(DISTINCT s.title, ', ') FROM recording_mark m JOIN song s ON s.id = m.song_id
@@ -241,6 +371,7 @@ def recordings(request: Request):
 
 @app.get("/recordings/{recording_id}")
 def recording(request: Request, recording_id: int):
+    require_user(request)
     r = one("""SELECT r.*, pr.name AS project FROM recording r LEFT JOIN project pr ON pr.id = r.project_id
                 WHERE r.id = %s""", recording_id)
     marks = q("""SELECT m.*, s.title AS song FROM recording_mark m LEFT JOIN song s ON s.id = m.song_id
@@ -255,8 +386,10 @@ def recording(request: Request, recording_id: int):
 
 
 @app.get("/media/recording/{recording_id}")
-def recording_media(recording_id: int):
+def recording_media(request: Request, recording_id: int):
     """A raw recording's file, from the raw media folder mounted read-only. Range requests let video seek."""
+    if not current_user(request):
+        raise HTTPException(401)
     row = one("SELECT file_path FROM recording WHERE id = %s", recording_id)
     path = os.path.realpath(os.path.join(RAW_ROOT, row["file_path"]))
     if not path.startswith(RAW_ROOT + os.sep) or not os.path.isfile(path):
